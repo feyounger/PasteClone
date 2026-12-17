@@ -1,0 +1,16 @@
+# Build output
+.build/
+dist/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+.swiftpm/
+
+# macOS metadata
+.DS_Store
+._*
+
+# Local logs and environment files
+*.log
+.env
+.env.*
