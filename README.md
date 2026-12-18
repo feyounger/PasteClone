@@ -6,7 +6,7 @@
 >
 > 本项目为独立实现的原型，与 Paste、PasteNow 没有关联，也不包含它们的源代码或资源。
 
-![主面板](screenshots/panel.png)
+![主面板](screenshots/panel-0.6.3.png)
 
 ## 功能亮点
 
