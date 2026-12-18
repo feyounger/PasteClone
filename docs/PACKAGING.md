@@ -104,16 +104,16 @@ SWIFT_OPT=-Onone ./scripts/build.sh   # 更快的调试构建
 3. 本地跑一次 `./scripts/build.sh`，确认 `SELF TEST PASSED`。
 4. 提交并推送，打 tag：
    ```bash
-   git tag v0.6.3
-   git push origin v0.6.3
+   git tag v0.7.0
+   git push origin v0.7.0
    ```
-5. 等待 Actions 完成，在 GitHub Releases 下载 `PasteClone-0.6.3.zip`。Release 说明里请明确写“仅支持 macOS 14+”。
+5. 等待 Actions 完成，在 GitHub Releases 下载 `PasteClone-0.7.0.zip`。Release 说明里请明确写“仅支持 macOS 14+”。
 
 ### 手动发布（不用 Actions）
 
 ```bash
 ./scripts/build.sh
-gh release create v0.6.3 dist/PasteClone-0.6.3.zip --title "PasteClone v0.6.3" --generate-notes
+gh release create v0.7.0 dist/PasteClone-0.7.0.zip --title "PasteClone v0.7.0" --generate-notes
 ```
 
 或者直接在 GitHub 网页创建 Release，把 zip 拖进去。**不要提交 `dist/` 到 git**（已在 `.gitignore`）。

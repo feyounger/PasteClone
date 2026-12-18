@@ -337,6 +337,49 @@ enum SelfTest {
             check(false, "创建今天智能列表")
         }
 
+        // Text transformations / Quick Actions.
+        check(TextTransformation.trim.apply(to: "  hello \n") == "hello", "清理首尾空白")
+        check(
+            TextTransformation.collapseBlankLines.apply(to: "a\n\n \n\nb\n\nc") == "a\n\nb\n\nc",
+            "合并连续空行"
+        )
+        check(
+            TextTransformation.sortLines.apply(to: "banana\napple\n\ncherry\n") == "apple\nbanana\ncherry",
+            "按行排序"
+        )
+        check(TextTransformation.uniqueLines.apply(to: "a\nb\na\nc\nb") == "a\nb\nc", "行去重")
+        check(TextTransformation.uppercase.apply(to: "Go 1") == "GO 1", "转为大写")
+        check(TextTransformation.lowercase.apply(to: "Go 1") == "go 1", "转为小写")
+        check(
+            TextTransformation.prettyJSON.apply(to: "{\"b\":1,\"a\":[true,null]}")?.contains("\n") == true,
+            "JSON 格式化"
+        )
+        check(
+            TextTransformation.minifyJSON.apply(to: "{\n  \"b\": 1,\n  \"a\": [true, null]\n}")
+                == "{\"a\":[true,null],\"b\":1}",
+            "JSON 压缩"
+        )
+        check(TextTransformation.prettyJSON.apply(to: "not json") == nil, "无效 JSON 不显示格式化")
+        check(
+            TextTransformation.stripTracking.apply(
+                to: "https://example.com/page?utm_source=x&id=42&utm_medium=y#part"
+            ) == "https://example.com/page?id=42#part",
+            "移除 URL 跟踪参数"
+        )
+        check(
+            TextTransformation.markdownLink.apply(to: "https://www.example.com/foo?x=1")
+                == "[example.com/foo](https://www.example.com/foo?x=1)",
+            "转为 Markdown 链接"
+        )
+        let encoded = TextTransformation.base64Encode.apply(to: "Hello 世界")
+        check(encoded != nil && TextTransformation.base64Decode.apply(to: encoded!) == "Hello 世界", "Base64 编解码")
+        check(TextTransformation.base64Decode.apply(to: "not base64!") == nil, "无效 Base64 解码返回 nil")
+        check(
+            TextTransformation.available(for: "not json").contains(.trim)
+                && !TextTransformation.available(for: "not json").contains(.prettyJSON),
+            "快捷处理只提供适用的转换"
+        )
+
         // Batch 2: JSON backup round trip.
         let backupURL = URL(fileURLWithPath: NSTemporaryDirectory())
             .appendingPathComponent("PasteClone-selftest-\(UUID().uuidString).json")

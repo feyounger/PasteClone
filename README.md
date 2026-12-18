@@ -1,8 +1,8 @@
 # PasteClone
 
-一个原生 macOS 剪贴板管理器原型：借鉴 Paste 的底部卡片轨道与 Quick Paste 交互，功能上覆盖剪贴板历史、搜索、OCR、片段、智能列表、Paste Stack 和本地备份。
+一个原生 macOS 剪贴板管理器原型：借鉴 Paste 的底部卡片轨道与 Quick Paste 交互，功能上覆盖剪贴板历史、搜索、OCR、片段、智能列表、Paste Stack、文本转换和本地备份。
 
-> 当前版本 **0.6.3** · macOS 14+ · Swift（AppKit + SwiftUI）· SQLite + FTS5 · 无第三方依赖 · 仅支持 macOS
+> 当前版本 **0.7.0** · macOS 14+ · Swift（AppKit + SwiftUI）· SQLite + FTS5 · 无第三方依赖 · 仅支持 macOS
 >
 > 本项目为独立实现的原型，与 Paste、PasteNow 没有关联，也不包含它们的源代码或资源。
 
@@ -41,6 +41,12 @@
 - 片段（Snippets）独立于历史清理，支持 `{date}`、`{time}`、`{datetime}`、`{clipboard}` 占位符
 - 本地 OCR：复制图片后自动识别文字并加入搜索
 
+### 文本转换 / Quick Actions
+- 右键条目 →“快速处理”，对文本或图片 OCR 做本地转换
+- 清理首尾空白、合并连续空行、按行排序、行去重、大小写转换
+- JSON 格式化 / 压缩、URL 移除跟踪参数、转 Markdown 链接、Base64 编解码
+- 转换先显示预览和字符数变化，可选择“复制结果”或“替换原条目 / 片段内容 / OCR 文字”
+
 ### 界面与数据
 - 底部悬浮面板、材质卡片轨道、悬停预览、Quick Look 大预览
 - 多选（点击 / Shift / 方向键 / `⌘A`）与键盘操作
@@ -62,7 +68,7 @@
 
 ### 运行构建产物
 
-从 GitHub Releases 下载 `PasteClone-0.6.3.zip`，解压后打开 `PasteClone.app`。
+从 GitHub Releases 下载 `PasteClone-0.7.0.zip`，解压后打开 `PasteClone.app`。
 
 首次使用自动粘贴需要在 **系统设置 → 隐私与安全性 → 辅助功能** 中勾选 PasteClone。未授权时，单击/回车只会复制到剪贴板并显示提示。
 

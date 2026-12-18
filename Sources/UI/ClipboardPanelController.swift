@@ -1835,6 +1835,8 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
             open(item: item)
         case .dragStarted(let item):
             beginListDrop(for: item)
+        case .textTransform(let item, let transform):
+            showTextTransformPreview(item: item, transform: transform)
         }
     }
 
@@ -2001,6 +2003,104 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
         Database.shared.touchItem(id: item.id)
         hide(restoreFocus: true)
         HUDController.shared.show("已复制到剪贴板")
+    }
+
+    private func showTextTransformPreview(item: ClipboardItem, transform: TextTransformation) {
+        guard let source = item.transformSourceText,
+              let result = transform.apply(to: source) else {
+            NSSound.beep()
+            HUDController.shared.show("此转换不适用于当前内容")
+            return
+        }
+        cancelPendingClickPaste()
+        let alert = NSAlert()
+        alert.messageText = transform.title
+        let delta = result.count - source.count
+        let description = delta == 0 ? "字符数不变" : "\(delta > 0 ? "+" : "")\(delta) 字符"
+        alert.informativeText = "\(source.count) 个字符 → \(result.count) 个字符（\(description)）"
+        alert.addButton(withTitle: "复制结果")
+        let replaceTitle: String
+        if item.isSnippet {
+            replaceTitle = "替换片段内容"
+        } else if item.isImage {
+            replaceTitle = "替换 OCR 文字"
+        } else {
+            replaceTitle = "替换原条目"
+        }
+        alert.addButton(withTitle: replaceTitle)
+        alert.addButton(withTitle: "取消")
+        alert.buttons.last?.keyEquivalent = "\u{1b}"
+        alert.accessoryView = transformPreviewView(for: result)
+
+        switch runPanelModal(alert) {
+        case .alertFirstButtonReturn:
+            copyTransformResult(result)
+        case .alertSecondButtonReturn:
+            replaceContent(of: item, with: result)
+        default:
+            focusSearchField()
+        }
+    }
+
+    private func transformPreviewView(for text: String) -> NSView {
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 520, height: 260))
+        scroll.borderType = .bezelBorder
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+
+        let textView = NSTextView(frame: scroll.bounds)
+        textView.isEditable = false
+        textView.isSelectable = true
+        textView.isRichText = false
+        textView.drawsBackground = true
+        textView.backgroundColor = .textBackgroundColor
+        textView.textColor = .textColor
+        textView.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+        textView.textContainerInset = NSSize(width: 6, height: 6)
+        textView.isVerticallyResizable = true
+        textView.isHorizontallyResizable = false
+        textView.autoresizingMask = [.width]
+        textView.textContainer?.widthTracksTextView = true
+
+        var preview = text
+        let previewLimit = 6000
+        if text.count > previewLimit {
+            let end = text.index(text.startIndex, offsetBy: previewLimit)
+            preview = String(text[..<end]) + "\n\n… 预览已截断；复制或替换仍使用完整的 \(text.count) 个字符。"
+        }
+        textView.string = preview
+        scroll.documentView = textView
+        return scroll
+    }
+
+    private func copyTransformResult(_ text: String) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        guard pasteboard.setString(text, forType: .string) else {
+            NSSound.beep()
+            return
+        }
+        ClipboardMonitor.shared.markCurrentChangeCount()
+        hide(restoreFocus: true)
+        HUDController.shared.show("已复制转换结果")
+    }
+
+    private func replaceContent(of item: ClipboardItem, with text: String) {
+        if item.isSnippet {
+            Database.shared.updateSnippet(id: item.id, title: item.title ?? "未命名片段", content: text)
+            reload(preferredID: item.id, preserveSelection: true)
+            HUDController.shared.show("已替换片段内容")
+        } else if item.isImage {
+            Database.shared.updateOCR(itemID: item.id, ocrText: text)
+            reload(preferredID: item.id, preserveSelection: true)
+            HUDController.shared.show("已替换 OCR 文字")
+        } else if Database.shared.updateTextItem(id: item.id, title: item.title, plainText: text) {
+            reload(preferredID: item.id, preserveSelection: true)
+            HUDController.shared.show("已替换原条目")
+        } else {
+            NSSound.beep()
+        }
+        focusSearchField()
     }
 
     private func deleteSelected() {

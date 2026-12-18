@@ -35,6 +35,7 @@ enum ClipboardRailCommand {
     case addToPasteStack(ClipboardItem)
     case open(ClipboardItem)
     case dragStarted(ClipboardItem)
+    case textTransform(ClipboardItem, TextTransformation)
 }
 
 struct ClipboardRailView: View {
@@ -366,6 +367,19 @@ private struct ClipboardCardView: View {
 
         Button("复制") {
             onCommand(.copy(item))
+        }
+
+        if let source = item.transformSourceText {
+            let choices = TextTransformation.available(for: source)
+            if !choices.isEmpty {
+                Menu("快速处理") {
+                    ForEach(choices) { transform in
+                        Button(transform.title) {
+                            onCommand(.textTransform(item, transform))
+                        }
+                    }
+                }
+            }
         }
 
         if canOpenItem {

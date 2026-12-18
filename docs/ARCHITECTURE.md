@@ -56,6 +56,7 @@ PasteClone 是一个无网络访问的原生 macOS 菜单栏应用。界面由 A
 | `Sources/Capture/PasteboardWriter.swift` | 将单条/多条内容写回 `NSPasteboard`；片段占位符解析 |
 | `Sources/Data/Database.swift` | SQLite 连接、迁移（user_version 1→3）、查询、列表、FTS、清理、备份恢复 |
 | `Sources/Data/ClipboardItem.swift` | 条目模型与显示辅助属性 |
+| `Sources/Data/TextTransformation.swift` | 本地文本转换（空白/行处理/JSON/URL/Base64） |
 | `Sources/Data/ListModels.swift` | 普通列表、智能列表、规则、筛选与外观模型 |
 | `Sources/Data/BackupService.swift` | JSON 备份导出/导入、图片数据内嵌、列表名称冲突处理 |
 | `Sources/UI/ClipboardPanelController.swift` | 面板主控制器（约 2100 行）：筛选、选择、键盘、粘贴、Stack、列表、拖放 |
