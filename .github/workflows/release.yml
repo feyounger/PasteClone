@@ -31,6 +31,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" dist/PasteClone-*.zip \
+          gh release create "${GITHUB_REF_NAME}" dist/PasteClone-*.zip dist/PasteClone-*.dmg dist/PasteClone-*.pkg \
             --title "PasteClone ${GITHUB_REF_NAME}" \
             --generate-notes

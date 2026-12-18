@@ -2,7 +2,7 @@
 
 一个原生 macOS 剪贴板管理器原型：借鉴 Paste 的底部卡片轨道与 Quick Paste 交互，功能上覆盖剪贴板历史、搜索、OCR、片段、智能列表、Paste Stack、文本转换和本地备份。
 
-> 当前版本 **0.7.0** · macOS 14+ · Swift（AppKit + SwiftUI）· SQLite + FTS5 · 无第三方依赖 · 仅支持 macOS
+> 当前版本 **0.7.1** · macOS 14+ · Swift（AppKit + SwiftUI）· SQLite + FTS5 · 无第三方依赖 · 仅支持 macOS
 >
 > 本项目为独立实现的原型，与 Paste、PasteNow 没有关联，也不包含它们的源代码或资源。
 
@@ -68,9 +68,11 @@
 
 ### 运行构建产物
 
-从 GitHub Releases 下载 `PasteClone-0.7.0.zip`，解压后打开 `PasteClone.app`。
+从 GitHub Releases 推荐下载 `PasteClone-0.7.1.dmg`：打开镜像后，把 **PasteClone** 拖到 **Applications（应用程序）** 文件夹。
 
-首次使用自动粘贴需要在 **系统设置 → 隐私与安全性 → 辅助功能** 中勾选 PasteClone。未授权时，单击/回车只会复制到剪贴板并显示提示。
+也可以下载 `.pkg` 双击安装（自动装到 Applications），或下载 `.zip` 解压后手动拖入 Applications。
+
+首次使用自动粘贴需要在 **系统设置 → 隐私与安全性 → 辅助功能** 中勾选 PasteClone。未授权时，单击/回车只会复制到剪贴板并显示提示。如果首次打开提示“无法验证开发者”，请右键点击应用并选择“打开”。
 
 ### 从源码构建
 
@@ -79,7 +81,7 @@
 ```bash
 xcode-select --install   # 如果还没有安装
 cd PasteClone
-./scripts/build.sh       # 编译 → 打包 App → ad-hoc 签名 → 自测 → zip
+./scripts/build.sh       # 编译 → 自测 → 生成 App / ZIP / DMG / PKG
 open dist/PasteClone.app
 ```
 
@@ -87,6 +89,8 @@ open dist/PasteClone.app
 
 - `dist/PasteClone.app`
 - `dist/PasteClone-<version>.zip`
+- `dist/PasteClone-<version>.dmg`（拖到 Applications）
+- `dist/PasteClone-<version>.pkg`（自动安装到 Applications）
 
 版本号统一从 `Resources/Info.plist` 的 `CFBundleShortVersionString` 读取。更完整的打包与发布说明见 [docs/PACKAGING.md](docs/PACKAGING.md)。
 

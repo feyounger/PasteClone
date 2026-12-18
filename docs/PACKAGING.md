@@ -4,7 +4,7 @@
 
 | 平台 | 状态 | 产物 | 说明 |
 | --- | --- | --- | --- |
-| macOS 14+ | ✅ 支持 | `PasteClone.app`、`.zip` | 当前唯一的可构建平台 |
+| macOS 14+ | ✅ 支持 | `PasteClone.app`、`.zip`、`.dmg`、`.pkg` | 当前唯一的可构建平台 |
 | Windows | ❌ 暂不支持 | — | 当前代码是 AppKit/Carbon/Vision 原生实现，不能直接编译 |
 | iOS | ❌ 暂不支持 | — | 没有 iOS target |
 
@@ -21,7 +21,8 @@
   ```bash
   xcode-select --install
   ```
-- `swiftc`、`codesign`、`ditto`、`/usr/libexec/PlistBuddy`（都是系统工具）
+- `swiftc`、`codesign`、`ditto`、`/usr/libexec/PlistBuddy`、`hdiutil`、`pkgbuild`、`productbuild`（都是系统工具）
+- 可选：`osascript` 与 `SetFile` 用于为 DMG 写入 Finder 图标布局/卷图标；没有 GUI 时会自动跳过，仍生成可用的 DMG
 
 不需要 Xcode 工程或额外包管理器。`scripts/build.sh` 会直接编译 `Sources/` 下所有 `.swift`。
 
@@ -36,6 +37,7 @@ cd PasteClone
 
 ```bash
 SWIFT_OPT=-Onone ./scripts/build.sh   # 更快的调试构建
+SKIP_INSTALLERS=1 ./scripts/build.sh   # 只生成 app + zip，跳过 DMG/PKG
 ```
 
 脚本步骤：
@@ -46,12 +48,35 @@ SWIFT_OPT=-Onone ./scripts/build.sh   # 更快的调试构建
 4. 用稳定的 ad-hoc designated requirement 签名：
    `=designated => identifier "com.local.PasteClone"`。
 5. 运行无界面自测（独立数据目录 `.build/selftest-data`）。
-6. 清理 `dist/PasteClone-*.zip` 后，用 `ditto -c -k --keepParent` 生成 zip。
+6. 清理旧的 zip/dmg/pkg，用 `ditto -c -k --keepParent` 生成 zip。
+7. 调用 `scripts/package-dmg.sh`：生成带 Applications 快捷方式的 UDRW 镜像，写入自定义背景与 Finder 布局，再压缩为只读 UDZO DMG。
+8. 调用 `scripts/package-pkg.sh`：用 `pkgbuild --component` 把 App 安装到 `/Applications`，再通过 `productbuild` 加入欢迎页/完成页。
 
 产物：
 
 - `dist/PasteClone.app`
 - `dist/PasteClone-<version>.zip`
+- `dist/PasteClone-<version>.dmg`
+- `dist/PasteClone-<version>.pkg`
+
+### DMG 安装镜像
+
+`dist/PasteClone-<version>.dmg` 使用标准拖拽安装体验：
+
+- 卷内包含 `PasteClone.app`、指向 `/Applications` 的 `Applications` 快捷方式和 `INSTALL.txt`
+- 背景 `Resources/dmg-background.png` 带“Drag to Applications”箭头
+- 若 Finder 脚本可用，会写入 `.DS_Store` 来设置图标位置/背景；不可用时脚本会打印警告并继续生成普通布局，CI 不会失败
+- 可单独重建：`./scripts/package-dmg.sh dist/PasteClone.app <version> dist/PasteClone-<version>.dmg`
+
+### PKG 安装包
+
+`dist/PasteClone-<version>.pkg` 适合“双击后按 Installer 提示继续”的自动安装体验：
+
+- 组件包使用 `pkgbuild --component ... --install-location /Applications`
+- 产品包使用 `productbuild`，带 `Resources/pkg/welcome.html` 与 `conclusion.html`
+- 验证：`pkgutil --payload-files dist/PasteClone-<version>.pkg | head`
+- 可单独重建：`./scripts/package-pkg.sh dist/PasteClone.app <version> dist/PasteClone-<version>.pkg`
+- 当前是未签名（App 为 ad-hoc 签名）的安装包；新电脑首次打开仍可能被 Gatekeeper 拦截，需右键 → 打开或到“系统设置 → 隐私与安全性”放行
 
 ### 架构
 
@@ -72,7 +97,7 @@ SWIFT_OPT=-Onone ./scripts/build.sh   # 更快的调试构建
 
 1. Apple Developer Program 的 Developer ID Application 证书。
 2. 使用 `codesign --options runtime --timestamp` 和 Hardened Runtime 签名；如果将来启用 App Sandbox，需要单独处理权限/entitlements。
-3. `xcrun notarytool submit PasteClone.zip --wait` 提交公证，再用 `xcrun stapler staple` 给 App 盖上公证票据。
+3. `xcrun notarytool submit PasteClone.zip --wait` 提交公证，再用 `xcrun stapler staple` 给 App 盖上公证票据；DMG 可用 Developer ID Application 签名，PKG 需要 Developer ID Installer 证书签名，然后对相应产物公证。
 4. 将上述步骤接入 release workflow 的 secrets（不要提交证书或密码）。
 5. 再考虑 Sparkle 自动更新、版本更新日志与崩溃收集。
 
@@ -86,14 +111,14 @@ SWIFT_OPT=-Onone ./scripts/build.sh   # 更快的调试构建
 
 - 触发：push 到 `main`、pull request、手动 `workflow_dispatch`
 - 运行：`macos-latest`，执行 `./scripts/build.sh`
-- 上传 artifact：`PasteClone-<commit>.zip`（Actions 附件，不是正式 Release）
+- 上传 artifact：`PasteClone-<commit>.zip`、`.dmg`、`.pkg`（Actions 附件，不是正式 Release）
 - 不做 Developer ID 签名/公证
 
 ### `.github/workflows/release.yml`
 
 - 触发：推送 `v*` 标签
 - 先检查 tag 与 `Info.plist` 的 `CFBundleShortVersionString` 一致（例如 tag `v0.6.2` 对应 `0.6.2`）
-- 执行构建、自测，然后用 `gh release create` 发布 zip 并生成 release notes
+- 执行构建、自测，然后用 `gh release create` 发布 zip / dmg / pkg 并生成 release notes
 - 需要 workflow 的 `contents: write` 权限（文件里已经声明）
 - 需要在仓库 Settings → Actions → General 中允许 Actions 创建 release（通常是默认允许的）；如果组织策略禁用 `GITHUB_TOKEN` 写入，改用手动发布或配置 fine-grained PAT
 
@@ -104,19 +129,19 @@ SWIFT_OPT=-Onone ./scripts/build.sh   # 更快的调试构建
 3. 本地跑一次 `./scripts/build.sh`，确认 `SELF TEST PASSED`。
 4. 提交并推送，打 tag：
    ```bash
-   git tag v0.7.0
-   git push origin v0.7.0
+   git tag v0.7.1
+   git push origin v0.7.1
    ```
-5. 等待 Actions 完成，在 GitHub Releases 下载 `PasteClone-0.7.0.zip`。Release 说明里请明确写“仅支持 macOS 14+”。
+5. 等待 Actions 完成，在 GitHub Releases 下载 `PasteClone-0.7.1.dmg` / `.pkg` / `.zip`。Release 说明里请明确写“仅支持 macOS 14+”。
 
 ### 手动发布（不用 Actions）
 
 ```bash
 ./scripts/build.sh
-gh release create v0.7.0 dist/PasteClone-0.7.0.zip --title "PasteClone v0.7.0" --generate-notes
+gh release create v0.7.1 dist/PasteClone-0.7.1.zip dist/PasteClone-0.7.1.dmg dist/PasteClone-0.7.1.pkg --title "PasteClone v0.7.1" --generate-notes
 ```
 
-或者直接在 GitHub 网页创建 Release，把 zip 拖进去。**不要提交 `dist/` 到 git**（已在 `.gitignore`）。
+或者直接在 GitHub 网页创建 Release，把 zip / dmg / pkg 拖进去。**不要提交 `dist/` 到 git**（已在 `.gitignore`）。
 
 ---
 

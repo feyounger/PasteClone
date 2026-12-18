@@ -2,6 +2,13 @@
 
 本项目遵循大致语义化的 `0.MAJOR.PATCH` 版本；每个 GitHub Release 对应一个 `v*` 标签。
 
+## 0.7.1
+
+- 新增 DMG 安装镜像：包含 PasteClone.app、Applications 快捷方式、自定义拖拽背景和 INSTALL.txt；打开后把应用拖到 Applications 即可
+- 新增 PKG 安装包：自带欢迎页/完成页，可直接安装到 /Applications
+- `scripts/build.sh` 现在一次生成 zip、dmg、pkg
+- GitHub Actions 构建与 Release 附件包含三种格式
+
 ## 0.7.0
 
 - 新增文本转换 / Quick Actions（右键条目 →“快速处理”）

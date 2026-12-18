@@ -66,8 +66,12 @@ echo "==> Self test"
 rm -rf "$BUILD/selftest-data"
 "$APP/Contents/MacOS/PasteClone" --self-test --data-dir "$BUILD/selftest-data"
 
-rm -f "$DIST"/PasteClone-*.zip
+rm -f "$DIST"/PasteClone-*.zip "$DIST"/PasteClone-*.dmg "$DIST"/PasteClone-*.pkg
 ditto -c -k --keepParent "$APP" "$DIST/PasteClone-$VERSION.zip"
 
 echo "==> Built: $APP"
 echo "==> Packaged: $DIST/PasteClone-$VERSION.zip"
+if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
+    "$ROOT/scripts/package-dmg.sh" "$APP" "$VERSION" "$DIST/PasteClone-$VERSION.dmg"
+    "$ROOT/scripts/package-pkg.sh" "$APP" "$VERSION" "$DIST/PasteClone-$VERSION.pkg"
+fi

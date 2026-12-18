@@ -30,5 +30,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: PasteClone-${{ github.sha }}
-          path: dist/PasteClone-*.zip
+          path: |
+            dist/PasteClone-*.zip
+            dist/PasteClone-*.dmg
+            dist/PasteClone-*.pkg
           if-no-files-found: error
