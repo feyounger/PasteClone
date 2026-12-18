@@ -2,6 +2,11 @@
 
 本项目遵循大致语义化的 `0.MAJOR.PATCH` 版本；每个 GitHub Release 对应一个 `v*` 标签。
 
+## 0.6.3
+
+- 修复超宽/超高图片在剪贴板卡片中溢出边界的问题：缩略图使用固定宽高并严格裁剪
+- 右侧预览图片增加裁剪保护
+
 ## 0.6.2
 
 - 修复粘贴目标固定在启动时前台 App（当时是微信）的问题：App 激活通知以前监听在 `NotificationCenter.default`，现在改为 `NSWorkspace.shared.notificationCenter`

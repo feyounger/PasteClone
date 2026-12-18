@@ -154,6 +154,7 @@ struct ItemPreviewView: View {
                     .resizable()
                     .scaledToFit()
                     .frame(maxWidth: .infinity)
+                    .clipped()
                     .cornerRadius(6)
                 if let ocr = item.ocrText, !ocr.isEmpty {
                     let preview = self.previewText(ocr)

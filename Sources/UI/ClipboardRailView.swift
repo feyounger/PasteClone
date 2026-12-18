@@ -246,11 +246,16 @@ private struct ClipboardCardView: View {
             }
         } else if item.isImage {
             if let path = item.imagePath, let image = NSImage(contentsOfFile: path) {
+                // Fill the thumbnail box without letting very wide/tall images
+                // report a huge intrinsic size back to the card. Both axes need
+                // an explicit frame; clipping only the height is not enough.
+                let thumbnailWidth: CGFloat = isCompact ? 132 : 148
+                let thumbnailHeight: CGFloat = isCompact ? 74 : 112
                 Image(nsImage: image)
                     .resizable()
                     .scaledToFill()
-                    .frame(maxWidth: .infinity)
-                    .frame(height: isCompact ? 74 : 112)
+                    .frame(width: thumbnailWidth, height: thumbnailHeight)
+                    .clipped()
                     .clipShape(RoundedRectangle(cornerRadius: 8))
             } else {
                 placeholder("photo")

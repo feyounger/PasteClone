@@ -35,14 +35,14 @@ dist/PasteClone.app/Contents/MacOS/PasteClone --self-test --data-dir /tmp/pastec
 
 ```xml
 <key>CFBundleShortVersionString</key>
-<string>0.6.2</string>
+<string>0.6.3</string>
 <key>CFBundleVersion</key>
-<string>10</string>
+<string>11</string>
 ```
 
 - `CFBundleShortVersionString` 同时用于 `--version`、`--help` 和 zip 文件名。
 - 本地打包/发布前更新这两项。功能修复递增最后一位，较大的功能批次递增中间位。
-- GitHub 标签发布要求 tag 与版本一致，例如 `v0.6.2`。
+- GitHub 标签发布要求 tag 与版本一致，例如 `v0.6.3`。
 
 ## 调试启动参数
 
@@ -154,7 +154,7 @@ cd PasteClone
 git init -b main
 git add .
 git status                 # 确认 dist/、.build/、.DS_Store 不在待提交列表里
-git commit -m "chore: prepare PasteClone 0.6.2 for GitHub"
+git commit -m "chore: prepare PasteClone 0.6.3 for GitHub"
 git remote add origin git@github.com:<your-account>/<your-repo>.git
 git push -u origin main
 ```
