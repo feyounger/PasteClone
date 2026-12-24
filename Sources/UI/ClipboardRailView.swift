@@ -13,9 +13,15 @@ final class ClipboardRailModel: ObservableObject {
     @Published var isCompact = false
     @Published var activeCustomListID: String?
     @Published var scrollRequest = UUID()
+    @Published var revealGeneration = 0
 
     func requestScroll() {
         scrollRequest = UUID()
+    }
+
+    /// Bump to re-run the staggered card entrance on the next panel reveal.
+    func requestReveal() {
+        revealGeneration += 1
     }
 }
 
@@ -47,56 +53,59 @@ struct ClipboardRailView: View {
             if model.items.isEmpty {
                 emptyState
             } else {
-                ScrollViewReader { proxy in
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        LazyHStack(alignment: .top, spacing: 12) {
-                            ForEach(Array(model.items.enumerated()), id: \.element.id) { index, item in
-                                ClipboardCardView(
-                                    item: item,
-                                    index: index,
-                                    isSelected: model.selectedIDs.contains(item.id),
-                                    isCompact: model.isCompact,
-                                    canReorderInList: model.activeCustomListID != nil,
-                                    onCommand: onCommand
-                                )
-                                .id(item.id)
+                GeometryReader { geometry in
+                    ScrollViewReader { proxy in
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            LazyHStack(alignment: .center, spacing: 14) {
+                                ForEach(Array(model.items.enumerated()), id: \.element.id) { index, item in
+                                    ClipboardCardView(
+                                        item: item,
+                                        index: index,
+                                        isSelected: model.selectedIDs.contains(item.id),
+                                        isCompact: model.isCompact,
+                                        canReorderInList: model.activeCustomListID != nil,
+                                        onCommand: onCommand
+                                    )
+                                    .id("\(item.id)-\(model.revealGeneration)")
+                                }
                             }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 12)
+                            .frame(minWidth: geometry.size.width, alignment: .center)
                         }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
-                    }
                     .onChange(of: model.scrollRequest) { _, _ in
                         guard let id = model.primaryID else { return }
-                        withAnimation(.easeOut(duration: 0.15)) {
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.9)) {
                             proxy.scrollTo(id, anchor: .center)
                         }
+                    }
                     }
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color(nsColor: .controlBackgroundColor).opacity(0.26))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(Color.primary.opacity(0.06), lineWidth: 1)
-        )
     }
 
     private var emptyState: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "rectangle.stack")
-                .font(.system(size: 26))
+        VStack(spacing: 11) {
+            ZStack {
+                Circle()
+                    .fill(PasteTheme.blue.opacity(0.11))
+                Image(systemName: "rectangle.stack.badge.plus")
+                    .font(.system(size: 22, weight: .medium))
+                    .foregroundStyle(PasteTheme.blue)
+            }
+            .frame(width: 54, height: 54)
+
+            Text("还没有复制内容")
+                .font(.system(size: 14, weight: .semibold))
+            Text("复制任意文字或图片，再按 ⌘⇧V 呼出")
+                .font(.system(size: 12))
                 .foregroundStyle(.secondary)
-            Text("这里还没有条目")
-                .font(.system(size: 12, weight: .medium))
-            Text("复制一些内容，再按 ⌘⇧V")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(20)
     }
 }
 
@@ -108,105 +117,127 @@ private struct ClipboardCardView: View {
     let canReorderInList: Bool
     let onCommand: (ClipboardRailCommand) -> Void
     @State private var isHovering = false
+    @State private var shown = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: isCompact ? 7 : 9) {
+            HStack(spacing: 5) {
                 ZStack {
                     Circle()
-                        .fill(accent.opacity(isSelected ? 0.24 : 0.12))
+                        .fill(accent.opacity(0.16))
                     Image(systemName: item.symbolName)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: isCompact ? 9 : 10, weight: .semibold))
                         .foregroundStyle(accent)
                 }
-                .frame(width: 22, height: 22)
+                .frame(width: isCompact ? 22 : 24, height: isCompact ? 22 : 24)
 
-                if isSelected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 12, weight: .semibold))
+                Text(Formatting.typeName(item))
+                    .font(.system(size: isCompact ? 10.5 : 11, weight: .semibold))
+                    .foregroundStyle(accent)
+                    .lineLimit(1)
+                if item.isPinned {
+                    Image(systemName: "pin.fill")
+                        .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(accent)
-                        .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
 
                 Spacer(minLength: 2)
 
-                if index < 9 {
-                    Text("\(index + 1)")
-                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 16, height: 16)
-                        .background(Circle().fill(Color.primary.opacity(0.08)))
-                        .help("⌘\(index + 1) 快速粘贴")
-                }
+                Text(verbatim: Formatting.relativeDate(item.lastUsedAt))
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.primary.opacity(0.60))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
 
-                if item.isPinned {
-                    Image(systemName: "pin.fill")
-                        .font(.system(size: 9, weight: .medium))
-                        .foregroundStyle(.orange)
+                if isSelected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(accent)
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
             }
 
             preview
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .clipped()
 
-            HStack(spacing: 4) {
+            HStack(spacing: 5) {
                 if item.isSnippet {
                     Image(systemName: "text.badge.plus")
-                        .font(.system(size: 9, weight: .medium))
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.primary.opacity(0.5))
                 } else if let icon = sourceAppIcon {
                     Image(nsImage: icon)
                         .resizable()
-                        .frame(width: 12, height: 12)
+                        .frame(width: 13, height: 13)
+                        .clipShape(RoundedRectangle(cornerRadius: 3.5, style: .continuous))
+                } else {
+                    Image(systemName: "clipboard")
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(.primary.opacity(0.45))
                 }
                 Text(verbatim: item.sourceAppName ?? (item.isSnippet ? "片段" : "剪贴板"))
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.primary.opacity(0.64))
                     .lineLimit(1)
                 Spacer(minLength: 4)
-                Text(verbatim: Formatting.relativeDate(item.lastUsedAt))
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                if let size = sizeDetail {
+                    Text(verbatim: size)
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.primary.opacity(0.5))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                if index < 9 {
+                    Text("⌘\(index + 1)")
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(.primary.opacity(0.66))
+                        .padding(.horizontal, 5)
+                        .frame(height: 17)
+                        .background(Capsule().fill(Color.primary.opacity(0.065)))
+                        .help("⌘\(index + 1) 快速粘贴")
+                }
             }
         }
-        .padding(isCompact ? 8 : 10)
-        .frame(width: isCompact ? 148 : 168, height: isCompact ? 168 : 236, alignment: .topLeading)
+        .padding(isCompact ? 10 : 13)
+        .frame(width: isCompact ? 184 : 224, height: isCompact ? 178 : 250, alignment: .topLeading)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(.regularMaterial)
+            RoundedRectangle(cornerRadius: PasteTheme.cardCornerRadius, style: .continuous)
+                .fill(PasteTheme.cardSurface(for: item))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    RoundedRectangle(cornerRadius: PasteTheme.cardCornerRadius, style: .continuous)
                         .fill(
                             LinearGradient(
                                 colors: [
-                                    accent.opacity(isSelected ? 0.26 : 0.14),
-                                    accent.opacity(0.03)
+                                    accent.opacity(isSelected ? 0.12 : 0.075),
+                                    accent.opacity(0.004)
                                 ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
+                                startPoint: .topTrailing,
+                                endPoint: .bottomLeading
                             )
                         )
                 )
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: PasteTheme.cardCornerRadius, style: .continuous)
                 .stroke(
-                    isSelected ? accent : (isHovering ? accent.opacity(0.6) : Color.primary.opacity(0.07)),
-                    lineWidth: isSelected ? 2 : (isHovering ? 1.5 : 1)
+                    isSelected ? PasteTheme.blueBright : Color.primary.opacity(isHovering ? 0.15 : 0.065),
+                    lineWidth: isSelected ? 2 : (isHovering ? 1.4 : 1)
                 )
         )
         .shadow(
-            color: .black.opacity(isSelected ? 0.20 : 0.07),
-            radius: isSelected ? 8 : 2,
+            color: .black.opacity(isSelected ? 0.17 : (isHovering ? 0.11 : 0.055)),
+            radius: isSelected ? 11 : (isHovering ? 10 : 6),
             x: 0,
-            y: isSelected ? 3 : 2
+            y: isSelected ? 5 : (isHovering ? 4 : 2)
         )
-        .scaleEffect(isSelected ? 1.022 : (isHovering ? 1.008 : 1.0))
-        .animation(.easeOut(duration: 0.16), value: isSelected)
-        .animation(.easeOut(duration: 0.12), value: isHovering)
+        .opacity(shown ? 1 : 0)
+        .offset(y: shown ? 0 : 14)
+        .scaleEffect(isSelected ? 1.016 : (isHovering ? 1.006 : 1.0))
+        .animation(.spring(response: 0.30, dampingFraction: 0.82), value: isSelected)
+        .animation(.spring(response: 0.22, dampingFraction: 0.85), value: isHovering)
         .zIndex(isSelected ? 1 : 0)
-        .contentShape(RoundedRectangle(cornerRadius: 14))
+        .contentShape(RoundedRectangle(cornerRadius: PasteTheme.cardCornerRadius, style: .continuous))
         .onTapGesture(count: 1) {
             let flags = NSEvent.modifierFlags.intersection(.deviceIndependentFlagsMask)
             onCommand(.select(
@@ -227,22 +258,30 @@ private struct ClipboardCardView: View {
             onCommand(.dragStarted(item))
             return dragProvider()
         }
+        .onAppear {
+            guard !shown else { return }
+            let stagger = Double(min(index, 8)) * 0.028
+            withAnimation(.spring(response: 0.44, dampingFraction: 0.88).delay(stagger)) {
+                shown = true
+            }
+        }
         .help(item.displayTitle)
     }
 
     @ViewBuilder
     private var preview: some View {
         if item.isColor, let hex = item.colorHex {
-            VStack(alignment: .leading, spacing: 6) {
-                RoundedRectangle(cornerRadius: 8)
+            VStack(alignment: .leading, spacing: 7) {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .fill(Color(nsColor: NSColor(hex: hex) ?? .gray))
-                    .frame(height: isCompact ? 62 : 100)
+                    .frame(height: isCompact ? 72 : 148)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 8)
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
                             .stroke(Color.primary.opacity(0.1), lineWidth: 1)
                     )
                 Text(verbatim: hex)
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .font(.system(size: isCompact ? 11.5 : 12.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(.primary.opacity(0.86))
                     .lineLimit(1)
             }
         } else if item.isImage {
@@ -250,52 +289,114 @@ private struct ClipboardCardView: View {
                 // Fill the thumbnail box without letting very wide/tall images
                 // report a huge intrinsic size back to the card. Both axes need
                 // an explicit frame; clipping only the height is not enough.
-                let thumbnailWidth: CGFloat = isCompact ? 132 : 148
-                let thumbnailHeight: CGFloat = isCompact ? 74 : 112
+                let thumbnailWidth: CGFloat = isCompact ? 158 : 198
+                let thumbnailHeight: CGFloat = isCompact ? 92 : 150
                 Image(nsImage: image)
                     .resizable()
                     .scaledToFill()
                     .frame(width: thumbnailWidth, height: thumbnailHeight)
                     .clipped()
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .stroke(Color.primary.opacity(0.07), lineWidth: 1)
+                    )
             } else {
                 placeholder("photo")
             }
         } else if item.isSnippet {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text(verbatim: item.title ?? "未命名片段")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: isCompact ? 12 : 13.5, weight: .semibold))
+                    .foregroundStyle(.primary.opacity(0.90))
+                    .lineSpacing(1)
                     .lineLimit(isCompact ? 1 : 2)
                 Text(verbatim: item.plainText ?? "")
-                    .font(.system(size: 10))
-                    .lineLimit(isCompact ? 3 : 6)
+                    .font(.system(size: isCompact ? 10.5 : 11.5))
+                    .foregroundStyle(.primary.opacity(0.64))
+                    .lineSpacing(2)
+                    .lineLimit(isCompact ? 4 : 6)
             }
         } else if item.isFile {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 if let first = item.filePaths.first, FileManager.default.fileExists(atPath: first) {
                     Image(nsImage: NSWorkspace.shared.icon(forFile: first))
                         .resizable()
-                        .frame(width: isCompact ? 24 : 34, height: isCompact ? 24 : 34)
+                        .frame(width: isCompact ? 28 : 38, height: isCompact ? 28 : 38)
+                        .shadow(color: .black.opacity(0.10), radius: 5, y: 2)
                 } else {
                     Image(systemName: "doc")
-                        .font(.system(size: 26))
+                        .font(.system(size: 28, weight: .medium))
                         .foregroundStyle(.secondary)
                 }
                 Text(verbatim: item.title ?? "文件")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: isCompact ? 11.5 : 12.5, weight: .semibold))
+                    .foregroundStyle(.primary.opacity(0.88))
+                    .lineSpacing(1)
                     .lineLimit(isCompact ? 1 : 2)
                 if item.filePaths.count > 1 {
                     Text("等 \(item.filePaths.count) 个文件")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.primary.opacity(0.64))
                 }
             }
+        } else if item.isLink {
+            linkPreview
         } else {
             Text(verbatim: item.plainText ?? item.title ?? "")
-                .font(.system(size: 11))
-                .lineLimit(isCompact ? 4 : 7)
+                .font(.system(size: isCompact ? 11 : 12))
+                .lineSpacing(isCompact ? 1.8 : 3)
+                .foregroundStyle(.primary.opacity(0.88))
+                .lineLimit(isCompact ? 5 : 8)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private var linkPreview: some View {
+        let raw = (item.plainText ?? item.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let url = URL(string: raw)
+        let host = (url?.host ?? raw)
+            .replacingOccurrences(of: "www.", with: "")
+            .replacingOccurrences(of: "https://", with: "")
+            .replacingOccurrences(of: "http://", with: "")
+        let path = url?.path ?? ""
+        let displayPath = path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(accent.opacity(0.16))
+                    Image(systemName: "globe")
+                        .font(.system(size: isCompact ? 12 : 14, weight: .semibold))
+                        .foregroundStyle(accent)
+                }
+                .frame(width: isCompact ? 28 : 34, height: isCompact ? 28 : 34)
+
+                Text(verbatim: host.isEmpty ? "链接" : host)
+                    .font(.system(size: isCompact ? 12 : 13.5, weight: .semibold))
+                    .foregroundStyle(.primary.opacity(0.9))
+                    .lineLimit(2)
+            }
+
+            if !isCompact, !displayPath.isEmpty {
+                Text(verbatim: "/" + displayPath)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.primary.opacity(0.64))
+                    .lineLimit(2)
+            }
+
+            Spacer(minLength: 0)
+
+            HStack(spacing: 4) {
+                Text("打开链接")
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 9, weight: .semibold))
+            }
+            .font(.system(size: 10.5, weight: .semibold))
+            .foregroundStyle(.primary.opacity(0.72))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private func placeholder(_ symbol: String) -> some View {
@@ -306,20 +407,21 @@ private struct ClipboardCardView: View {
     }
 
     private var accent: Color {
-        if item.isColor, let hex = item.colorHex, let color = NSColor(hex: hex) {
-            return Color(nsColor: color)
+        PasteTheme.accent(for: item)
+    }
+
+    /// Compact size / character count shown in the card footer, mirroring the
+    /// "1.72 MB" / "954 个字符" details in iCopy's horizontal rail.
+    private var sizeDetail: String? {
+        if item.isFile || item.isImage {
+            guard item.byteSize > 0 else { return nil }
+            return Formatting.bytes(item.byteSize)
         }
-        if item.isSnippet { return .teal }
-        switch item.type {
-        case ClipType.link:
-            return .purple
-        case ClipType.image:
-            return .orange
-        case ClipType.file:
-            return .green
-        default:
-            return .blue
+        if let text = item.plainText, !text.isEmpty {
+            let count = text.count
+            return "\(count) 字符"
         }
+        return nil
     }
 
     private var sourceAppIcon: NSImage? {

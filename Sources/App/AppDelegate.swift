@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var listsObserver: NSObjectProtocol?
     private var settingsObserver: NSObjectProtocol?
     private var showPanelObserver: NSObjectProtocol?
+    private var shortcutRecordingObserver: NSObjectProtocol?
 
     private var cleanupTimer: Timer?
     private var lastCleanupSignature = ""
@@ -72,6 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         ClipboardMonitor.shared.stop()
         HotKeyManager.shared.unregister()
+        DoubleTapShortcutMonitor.shared.configure(modifier: nil)
         cleanupTimer?.invalidate()
 
         if let workspaceObserver { NSWorkspace.shared.notificationCenter.removeObserver(workspaceObserver) }
@@ -79,6 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let listsObserver { NotificationCenter.default.removeObserver(listsObserver) }
         if let settingsObserver { NotificationCenter.default.removeObserver(settingsObserver) }
         if let showPanelObserver { NotificationCenter.default.removeObserver(showPanelObserver) }
+        if let shortcutRecordingObserver { NotificationCenter.default.removeObserver(shortcutRecordingObserver) }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -273,6 +276,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         ) { [weak self] _ in
             self?.showPanel()
         }
+
+        shortcutRecordingObserver = NotificationCenter.default.addObserver(
+            forName: .shortcutRecordingDidChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let self else { return }
+            let isRecording = notification.userInfo?["isRecording"] as? Bool ?? false
+            if isRecording {
+                HotKeyManager.shared.unregister()
+                DoubleTapShortcutMonitor.shared.setSuspended(true)
+            } else {
+                DoubleTapShortcutMonitor.shared.setSuspended(false)
+                self.applyHotKeys(reportErrors: false)
+            }
+        }
     }
 
     private func setupHotKey() {
@@ -282,6 +301,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         HotKeyManager.shared.onStackNext = { [weak self] in
             self?.pasteStackNextFromAnywhere()
         }
+        DoubleTapShortcutMonitor.shared.onTrigger = { [weak self] in
+            self?.togglePanel()
+        }
         applyHotKeys(reportErrors: false)
     }
 
@@ -289,13 +311,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let settings = AppSettings.shared
         let main = settings.mainShortcut
         let stack = settings.stackNextShortcut
-        lastHotKeySignature = "\(main.keyCode)-\(main.carbonModifiers)-\(stack.keyCode)-\(stack.carbonModifiers)"
+        lastHotKeySignature = "\(main.signature)|\(stack.signature)"
+        DoubleTapShortcutMonitor.shared.configure(
+            modifier: main.isDoubleTapShortcut ? main.doubleTapModifier : nil
+        )
         let result = HotKeyManager.shared.configure(main: main, stackNext: stack)
         if reportErrors {
             if !result.main {
                 HUDController.shared.show("快捷键 \(main.display) 注册失败")
             } else if !result.stack {
                 HUDController.shared.show("粘贴栈快捷键 \(stack.display) 注册失败")
+            } else if main.isDoubleTapShortcut && !Permissions.isAccessibilityTrusted {
+                HUDController.shared.show("双击 \(main.modifierSymbols) 需要辅助功能权限")
             }
         }
     }
@@ -507,7 +534,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 maxItems: settings.maxItems
             )
         }
-        let hotKeySignature = "\(settings.mainShortcut.keyCode)-\(settings.mainShortcut.carbonModifiers)-\(settings.stackNextShortcut.keyCode)-\(settings.stackNextShortcut.carbonModifiers)"
+        let hotKeySignature = "\(settings.mainShortcut.signature)|\(settings.stackNextShortcut.signature)"
         if hotKeySignature != lastHotKeySignature {
             applyHotKeys(reportErrors: true)
             updateShortcutDisplay()
@@ -602,6 +629,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if let listName = self.value(for: "--select-list") {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
                         self?.panelController.selectListForDebug(named: listName)
+                    }
+                }
+                if self.arguments.contains("--show-filters") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+                        self?.panelController.showFiltersForDebug()
                     }
                 }
             }

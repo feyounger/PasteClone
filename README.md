@@ -6,12 +6,12 @@ A native macOS clipboard manager prototype: inspired by Paste's bottom card rail
 >
 > This project is an independent prototype, not affiliated with Paste or PasteNow, and does not include their source code or assets.
 
-![Main panel](screenshots/panel-0.6.3.png)
+![Main panel](screenshots/redesign-main.png)
 
 ## Features
 
 ### Capture and content types
-- Always-on menu bar app, invoked by a global hotkey (default `⌘⇧V`, customizable in Settings)
+- Always-on menu bar app, invoked by a global hotkey (default `⌘⇧V`, customizable in Settings; "show/hide panel" also accepts a double-tap of one modifier key, e.g. `⌘` twice)
 - Polls the system clipboard; supports text, rich text (RTF/HTML), links, images, files, and color values
 - Records the source app and deduplicates identical content
 - Ignores transient / concealed / auto-generated / remote clipboard markers
@@ -26,7 +26,7 @@ A native macOS clipboard manager prototype: inspired by Paste's bottom card rail
 - Smart lists support source app, content type, text, date, and pinned conditions, with AND/OR
 
 ### Pasting experience
-- A single click pastes after the double-click interval, or set "single click selects, double click pastes"
+- A single click selects and a double-click pastes (default); the old "single click pastes" behaviour is still available in Settings
 - Paste directly into the current app, or switch to "copy to clipboard only"
 - Paste-style "Paste to…" target app picker (with a context menu)
 - Multi-select paste: text joined with newlines, files/images written in a batch
@@ -48,21 +48,23 @@ A native macOS clipboard manager prototype: inspired by Paste's bottom card rail
 - Preview the result and the character-count change first; choose "Copy result" or "Replace original item / snippet content / OCR text"
 
 ### UI and data
-- Floating bottom panel, material card rail, hover preview, Quick Look large preview
+- Edge-to-edge bottom-docked shelf, pinboard tab strip, colour-coded card rail with size/character details, Quick Look large preview
 - Multi-select (click / Shift / arrow keys / `⌘A`) and keyboard navigation
 - Resizable window; Compact Mode can be enabled in Settings
-- The right-hand preview automatically truncates very long text (first 2,500 characters or first 45 lines by default) to avoid lag on large code blocks
+- The Quick Look preview automatically truncates very long text (first 2,500 characters or first 45 lines by default) to avoid lag on large code blocks
 - JSON backup import/export (text, snippets, lists, smart lists, memberships, and image data)
 - History retention period, item limit, and cleanup
-- Customizable main hotkey and paste stack hotkey
+- Customizable main hotkey and paste stack hotkey; the main hotkey can be a single-modifier double-tap (needs Accessibility permission)
 
 ## Screenshots
 
 | Settings | List manager |
 | --- | --- |
-| ![Settings](screenshots/settings.png) | ![List manager](screenshots/lists-manager.png) |
+| ![Settings](screenshots/redesign-settings.png) | ![List manager](screenshots/redesign-lists.png) |
 
-![Snippet editor](screenshots/snippet-editor.png)
+![Snippet editor](screenshots/redesign-snippet.png)
+
+![Compact mode](screenshots/redesign-compact.png)
 
 ## Quick start
 

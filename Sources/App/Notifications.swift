@@ -6,4 +6,5 @@ extension Notification.Name {
     static let settingsDidChange = Notification.Name("PasteClone.settingsDidChange")
     static let showPanelRequested = Notification.Name("PasteClone.showPanelRequested")
     static let pasteStackDidChange = Notification.Name("PasteClone.pasteStackDidChange")
+    static let shortcutRecordingDidChange = Notification.Name("PasteClone.shortcutRecordingDidChange")
 }

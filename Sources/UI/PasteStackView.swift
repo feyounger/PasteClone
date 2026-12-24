@@ -10,59 +10,89 @@ struct PasteStackView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top) {
+            HStack(alignment: .center, spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        .fill(PasteTheme.blue.opacity(0.12))
+                    Image(systemName: "square.stack.3d.up.fill")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(PasteTheme.blue)
+                }
+                .frame(width: 42, height: 42)
+
                 VStack(alignment: .leading, spacing: 3) {
                     Text("粘贴栈")
-                        .font(.title2.bold())
+                        .font(.system(size: 22, weight: .bold))
                     Text("按顺序粘贴到当前 App。按一次 \(shortcutDisplay) 粘贴下一项。")
-                        .font(.caption)
+                        .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
+                        .lineLimit(2)
                 }
-                Spacer()
-                Text(manager.progressText)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 4)
-            }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 14)
 
-            Divider()
+                Spacer(minLength: 8)
+
+                if manager.totalCount > 0 {
+                    Text(manager.progressText)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(PasteTheme.blue)
+                        .padding(.horizontal, 10)
+                        .frame(height: 26)
+                        .background(Capsule().fill(PasteTheme.blue.opacity(0.11)))
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 16)
+
+            Rectangle()
+                .fill(PasteTheme.hairline)
+                .frame(height: 1)
 
             if manager.pendingIDs.isEmpty {
-                VStack(spacing: 8) {
-                    Image(systemName: "list.number")
-                        .font(.system(size: 28))
-                        .foregroundStyle(.secondary)
+                VStack(spacing: 10) {
+                    ZStack {
+                        Circle()
+                            .fill(PasteTheme.blue.opacity(0.10))
+                        Image(systemName: "list.number")
+                            .font(.system(size: 22, weight: .medium))
+                            .foregroundStyle(PasteTheme.blue)
+                    }
+                    .frame(width: 54, height: 54)
                     Text("没有待粘贴的条目")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(size: 14, weight: .semibold))
                     Text("在剪贴板面板中选中条目，点击“粘贴栈”，再选择“将选中项加入粘贴栈”。")
-                        .font(.caption)
+                        .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
+                        .lineSpacing(2)
+                        .frame(maxWidth: 330)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(24)
             } else {
                 ScrollView {
-                    VStack(spacing: 6) {
+                    VStack(spacing: 8) {
                         ForEach(Array(manager.pendingIDs.enumerated()), id: \.element) { index, id in
                             if let item = Database.shared.item(id: id) {
                                 row(index: index, item: item)
                             }
                         }
                     }
-                    .padding(12)
+                    .padding(14)
                 }
             }
 
-            Divider()
+            Rectangle()
+                .fill(PasteTheme.hairline)
+                .frame(height: 1)
 
-            HStack {
+            HStack(spacing: 8) {
                 Button {
                     onPasteNext()
                 } label: {
-                    Label("粘贴下一项", systemImage: "arrow.down.doc")
+                    Label("粘贴下一项", systemImage: "arrow.down.doc.fill")
                 }
+                .buttonStyle(.borderedProminent)
+                .tint(PasteTheme.blue)
                 .disabled(!manager.hasNext)
 
                 Button {
@@ -70,49 +100,62 @@ struct PasteStackView: View {
                 } label: {
                     Label("粘贴全部剩余项", systemImage: "rectangle.stack.fill")
                 }
+                .buttonStyle(.bordered)
                 .disabled(!manager.hasNext)
 
-                Spacer()
+                Spacer(minLength: 4)
 
                 Button("倒序") {
                     manager.reversePending()
                 }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.secondary)
                 .disabled(manager.pendingIDs.count < 2)
 
                 Button("清空") {
                     manager.clear()
                 }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.secondary)
                 .disabled(manager.totalCount == 0)
 
                 Button("完成") {
                     onClose()
                 }
+                .buttonStyle(.bordered)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
         }
         .frame(width: 560, height: 430)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(PasteTheme.panelBackground)
+        .tint(PasteTheme.blue)
     }
 
     private func row(index: Int, item: ClipboardItem) -> some View {
-        HStack(spacing: 8) {
+        let accent = PasteTheme.accent(for: item)
+        return HStack(spacing: 10) {
             Text("\(index + 1)")
                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                .foregroundStyle(.secondary)
-                .frame(width: 20)
+                .foregroundStyle(PasteTheme.blue)
+                .frame(width: 22, height: 22)
+                .background(Circle().fill(PasteTheme.blue.opacity(0.11)))
 
-            Image(systemName: item.symbolName)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.secondary)
-                .frame(width: 18)
+            ZStack {
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(accent.opacity(0.15))
+                Image(systemName: item.symbolName)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(accent)
+            }
+            .frame(width: 28, height: 28)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: item.displayTitle)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 12.5, weight: .medium))
                     .lineLimit(1)
                 Text(Formatting.listSubtitle(item))
-                    .font(.caption2)
+                    .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -122,6 +165,7 @@ struct PasteStackView: View {
                 manager.movePending(id: item.id, up: true)
             } label: {
                 Image(systemName: "chevron.up")
+                    .frame(width: 24, height: 24)
             }
             .buttonStyle(.borderless)
             .disabled(index == 0)
@@ -131,6 +175,7 @@ struct PasteStackView: View {
                 manager.movePending(id: item.id, up: false)
             } label: {
                 Image(systemName: "chevron.down")
+                    .frame(width: 24, height: 24)
             }
             .buttonStyle(.borderless)
             .disabled(index >= manager.pendingIDs.count - 1)
@@ -140,16 +185,21 @@ struct PasteStackView: View {
                 manager.removePending(id: item.id)
             } label: {
                 Image(systemName: "minus.circle")
+                    .frame(width: 24, height: 24)
             }
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)
             .help("从粘贴栈移除")
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
+        .padding(.horizontal, 11)
+        .padding(.vertical, 8)
         .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Color(nsColor: .controlBackgroundColor))
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .fill(PasteTheme.previewSurface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .stroke(PasteTheme.hairline, lineWidth: 1)
         )
     }
 }
@@ -168,6 +218,8 @@ final class PasteStackWindowController: NSWindowController {
             defer: false
         )
         window.title = "粘贴栈"
+        window.backgroundColor = PasteTheme.dynamicNSColor(light: 0xFDF7EF, dark: 0x1C1C21)
+        window.titlebarSeparatorStyle = .none
         window.isReleasedWhenClosed = false
         window.center()
         super.init(window: window)

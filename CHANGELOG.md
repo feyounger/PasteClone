@@ -2,6 +2,18 @@
 
 This project roughly follows semantic `0.MAJOR.PATCH` versioning; each GitHub Release corresponds to a `v*` tag.
 
+## 0.7.2
+
+- The "show/hide panel" shortcut now also supports double-tapping a single modifier key, for example ⌘ twice
+- Shortcut recording recognizes the double-tap (with a "press again" hint); it is displayed as "双击 ⌘" and stored in UserDefaults
+- Double-tap detection is cancelled by regular typing, other modifiers, and slow taps; globally it requires Accessibility permission
+- The shortcut recorder pauses registered shortcuts while capturing, so recording the current shortcut no longer fires it
+- Visual refresh: a warm coral-accented frosted-glass shelf docked edge-to-edge along the bottom of the screen (iCopy-sized), left-aligned search + pinboard tab strip, optional compact filter strip, colour-coded cards with size/character details, and matching styling across settings, lists, editors and Paste Stack; the inspector is now Quick Look-only
+- Motion polish: the shelf slides up from the bottom edge on show (and slides away on hide), cards use spring selection/hover with a lift-on-hover shadow, and Quick Look, the filter strip and HUD toasts fade smoothly
+- Cards now cascade in with a subtle staggered rise when the shelf opens, and the slide curve was tightened for a snappier reveal
+- The shelf now sits just above the Dock level, so it covers the Dock when summoned
+- Cards now default to "single click selects, double-click pastes" (the single-click-paste mode remains in Settings)
+
 ## 0.7.1
 
 - Added a DMG installer image: includes PasteClone.app, an Applications shortcut, a custom drag background, and INSTALL.txt; open it and drag the app to Applications

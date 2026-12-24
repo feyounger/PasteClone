@@ -10,6 +10,8 @@ final class ListsManagerWindowController: NSWindowController {
             defer: false
         )
         window.title = "管理列表"
+        window.backgroundColor = PasteTheme.dynamicNSColor(light: 0xFDF7EF, dark: 0x1C1C21)
+        window.titlebarSeparatorStyle = .none
         window.isReleasedWhenClosed = false
         window.center()
         super.init(window: window)

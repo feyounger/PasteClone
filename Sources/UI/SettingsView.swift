@@ -37,6 +37,29 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(PasteTheme.blue.opacity(0.12))
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(PasteTheme.blue)
+                }
+                .frame(width: 36, height: 36)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("设置")
+                        .font(.system(size: 18, weight: .bold))
+                    Text("让剪贴板更合你的习惯")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 8)
+            .padding(.top, 2)
+            .padding(.bottom, 10)
+
             Picker("设置分类", selection: $selectedTab) {
                 ForEach(SettingsTab.allCases) { tab in
                     Text(tab.title).tag(tab)
@@ -44,8 +67,8 @@ struct SettingsView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
+            .padding(.horizontal, 8)
+            .padding(.top, 2)
             .padding(.bottom, 8)
 
             Divider()
@@ -62,8 +85,9 @@ struct SettingsView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(12)
-        .frame(width: 640, height: 600)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .frame(width: 640, height: 650)
+        .background(PasteTheme.panelBackground)
+        .tint(PasteTheme.blue)
         .onAppear {
             launchAtLogin = LoginItemManager.isEnabled
             accessibilityTrusted = Permissions.isAccessibilityTrusted
@@ -158,7 +182,7 @@ struct SettingsView: View {
 
             Section("界面") {
                 Toggle("紧凑模式", isOn: $settings.compactMode)
-                Text("紧凑模式隐藏右侧预览并使用更小的卡片。窗口可拖动边缘调整大小，最小高度会随模式变化。")
+                Text("紧凑模式使用更小的卡片和更短的窗口。窗口可拖动边缘调整大小，最小高度会随模式变化。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -170,6 +194,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
     }
 
     private var pasteTab: some View {
@@ -201,6 +226,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
     }
 
     private var shortcutTab: some View {
@@ -209,19 +235,29 @@ struct SettingsView: View {
                 HStack {
                     Text("呼出/隐藏面板")
                     Spacer()
-                    ShortcutRecorderButton(title: "呼出/隐藏面板", combo: $settings.mainShortcut)
+                    ShortcutRecorderButton(
+                        title: "呼出/隐藏面板",
+                        combo: $settings.mainShortcut,
+                        allowsDoubleTap: true
+                    )
                 }
                 HStack {
                     Text("粘贴栈下一项")
                     Spacer()
                     ShortcutRecorderButton(title: "粘贴栈下一项", combo: $settings.stackNextShortcut)
                 }
-                Text("点击按钮后按下新快捷键；需要包含 ⌘、⌥ 或 ⌃，按 Esc 取消。两个快捷键不能相同，否则其中一个会注册失败。")
+                Text("点击按钮后按下新快捷键；组合键需要包含 ⌘、⌥ 或 ⌃。呼出/隐藏面板还支持连续双击单个修饰键（⌘、⌥、⌃、⇧），例如连按两下 ⌘。按 Esc 取消。两个快捷键不能相同，否则其中一个会注册失败。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if settings.mainShortcut.isDoubleTapShortcut && !accessibilityTrusted {
+                    Label("双击修饰键依赖辅助功能权限，请在“数据”页授权。", systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
     }
 
     private var exclusionTab: some View {
@@ -258,6 +294,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
     }
 
     private var dataTab: some View {
@@ -315,6 +352,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
     }
 
     // MARK: - Backup

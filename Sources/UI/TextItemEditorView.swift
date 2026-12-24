@@ -35,47 +35,97 @@ struct TextItemEditorView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(heading)
-                .font(.headline)
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(PasteTheme.blue.opacity(0.12))
+                    Image(systemName: "square.and.pencil")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(PasteTheme.blue)
+                }
+                .frame(width: 44, height: 44)
 
-            TextField(titlePlaceholder, text: $title)
-                .textFieldStyle(.roundedBorder)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(heading)
+                        .font(.system(size: 22, weight: .bold))
+                    Text("修改后的内容会立刻同步到你的剪贴板历史。")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+            }
 
-            Text(contentLabel)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 7) {
+                fieldLabel("标题")
+                TextField(titlePlaceholder, text: $title)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 14, weight: .medium))
+                    .padding(.horizontal, 13)
+                    .frame(height: 42)
+                    .background(
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .fill(PasteTheme.previewSurface)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .stroke(PasteTheme.hairline, lineWidth: 1)
+                    )
+            }
 
-            TextEditor(text: $content)
-                .font(.system(size: 13))
-                .scrollContentBackground(.hidden)
-                .padding(6)
-                .background(
-                    RoundedRectangle(cornerRadius: 6)
-                        .stroke(Color.primary.opacity(0.12), lineWidth: 1)
-                )
+            VStack(alignment: .leading, spacing: 7) {
+                fieldLabel(contentLabel)
+                TextEditor(text: $content)
+                    .font(.system(size: 13.5))
+                    .lineSpacing(2)
+                    .scrollContentBackground(.hidden)
+                    .padding(10)
+                    .background(
+                        RoundedRectangle(cornerRadius: 15, style: .continuous)
+                            .fill(PasteTheme.previewSurface)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 15, style: .continuous)
+                            .stroke(PasteTheme.hairline, lineWidth: 1)
+                    )
+            }
 
             Text(footnote)
-                .font(.caption)
+                .font(.system(size: 11.5))
                 .foregroundStyle(.secondary)
+                .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
 
-            HStack {
+            Spacer(minLength: 0)
+
+            HStack(spacing: 10) {
                 Spacer()
                 Button("取消") {
                     onCancel()
                 }
+                .buttonStyle(.bordered)
                 .keyboardShortcut(.cancelAction)
+
                 Button("保存") {
                     onSave(title, content)
                 }
+                .buttonStyle(.borderedProminent)
+                .tint(PasteTheme.blue)
                 .keyboardShortcut(.defaultAction)
                 .disabled(requiresContent && content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
-        .padding(20)
-        .frame(width: 520, height: 430)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .padding(24)
+        .frame(width: 560, height: 460)
+        .background(PasteTheme.panelBackground)
+        .tint(PasteTheme.blue)
+    }
+
+    private func fieldLabel(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 11.5, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .padding(.leading, 2)
     }
 }
 
@@ -92,12 +142,14 @@ final class TextItemEditorController: NSWindowController {
         onCancel: @escaping () -> Void
     ) {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 520, height: 430),
+            contentRect: NSRect(x: 0, y: 0, width: 560, height: 460),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
         )
         window.title = windowTitle
+        window.backgroundColor = PasteTheme.dynamicNSColor(light: 0xFDF7EF, dark: 0x1C1C21)
+        window.titlebarSeparatorStyle = .none
         window.isReleasedWhenClosed = false
         window.center()
         super.init(window: window)

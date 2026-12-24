@@ -35,10 +35,24 @@ final class HUDController {
         }
 
         hideWorkItem?.cancel()
+        panel.alphaValue = 0
         panel.orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.18
+            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
+            panel.animator().alphaValue = 1
+        }
 
         let workItem = DispatchWorkItem { [weak panel] in
-            panel?.orderOut(nil)
+            guard let panel else { return }
+            NSAnimationContext.runAnimationGroup({ context in
+                context.duration = 0.18
+                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
+                panel.animator().alphaValue = 0
+            }) {
+                panel.orderOut(nil)
+                panel.alphaValue = 1
+            }
         }
         hideWorkItem = workItem
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: workItem)

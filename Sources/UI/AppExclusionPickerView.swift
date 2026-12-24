@@ -22,18 +22,21 @@ struct AppExclusionPickerView: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("排除 App")
-                        .font(.title2.bold())
+                        .font(.system(size: 22, weight: .bold))
                     Text("勾选后，这些 App 复制的内容不会进入剪贴板历史。")
-                        .font(.caption)
+                        .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button("刷新") {
                     reload()
                 }
+                .buttonStyle(.bordered)
                 Button("完成") {
                     onDone()
                 }
+                .buttonStyle(.borderedProminent)
+                .tint(PasteTheme.blue)
                 .keyboardShortcut(.defaultAction)
             }
             .padding(.horizontal, 18)
@@ -46,10 +49,14 @@ struct AppExclusionPickerView: View {
                     .textFieldStyle(.plain)
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 6)
+            .frame(height: 38)
             .background(
-                RoundedRectangle(cornerRadius: 7)
-                    .fill(Color(nsColor: .textBackgroundColor))
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(PasteTheme.previewSurface)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(PasteTheme.hairline, lineWidth: 1)
             )
             .padding(.horizontal, 14)
 
@@ -91,7 +98,8 @@ struct AppExclusionPickerView: View {
             }
         }
         .frame(width: 600, height: 520)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(PasteTheme.panelBackground)
+        .tint(PasteTheme.blue)
         .onAppear { reload() }
     }
 
@@ -116,7 +124,8 @@ struct AppExclusionPickerView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .frame(width: 26, height: 26)
+            .frame(width: 28, height: 28)
+            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
 
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
@@ -128,7 +137,7 @@ struct AppExclusionPickerView: View {
                             .font(.caption2)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1)
-                            .background(Capsule().fill(Color.primary.opacity(0.08)))
+                        .background(Capsule().fill(Color.primary.opacity(0.08)))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -146,11 +155,15 @@ struct AppExclusionPickerView: View {
             .toggleStyle(.switch)
             .controlSize(.small)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
+        .padding(.horizontal, 11)
+        .padding(.vertical, 8)
         .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Color(nsColor: .controlBackgroundColor).opacity(0.55))
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(PasteTheme.previewSurface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(PasteTheme.hairline, lineWidth: 1)
         )
     }
 

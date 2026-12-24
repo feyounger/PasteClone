@@ -8,12 +8,14 @@ final class SnippetEditorController: NSWindowController {
         onCancel: @escaping () -> Void
     ) {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 500, height: 400),
+            contentRect: NSRect(x: 0, y: 0, width: 520, height: 430),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
         )
         window.title = item == nil ? "新建片段" : "编辑片段"
+        window.backgroundColor = PasteTheme.dynamicNSColor(light: 0xFDF7EF, dark: 0x1C1C21)
+        window.titlebarSeparatorStyle = .none
         window.isReleasedWhenClosed = false
         window.center()
         super.init(window: window)

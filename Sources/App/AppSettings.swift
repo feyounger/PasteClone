@@ -95,6 +95,7 @@ final class AppSettings: ObservableObject {
         didSet {
             defaults.set(Int(mainShortcut.keyCode), forKey: Keys.mainShortcutKeyCode)
             defaults.set(Int(mainShortcut.carbonModifiers), forKey: Keys.mainShortcutModifiers)
+            defaults.set(Int(mainShortcut.doubleTapModifier), forKey: Keys.mainShortcutDoubleTapModifier)
             notifyChange()
         }
     }
@@ -163,6 +164,7 @@ final class AppSettings: ObservableObject {
         static let compactMode = "PasteClone.compactMode"
         static let mainShortcutKeyCode = "PasteClone.mainShortcutKeyCode"
         static let mainShortcutModifiers = "PasteClone.mainShortcutModifiers"
+        static let mainShortcutDoubleTapModifier = "PasteClone.mainShortcutDoubleTapModifier"
         static let stackShortcutKeyCode = "PasteClone.stackShortcutKeyCode"
         static let stackShortcutModifiers = "PasteClone.stackShortcutModifiers"
     }
@@ -177,12 +179,13 @@ final class AppSettings: ObservableObject {
         ) ?? .autoPaste
         clickBehavior = CardClickBehavior(
             rawValue: defaults.string(forKey: Keys.clickBehavior) ?? ""
-        ) ?? .singleClickPaste
+        ) ?? .doubleClickOnly
         secureInputProtection = defaults.object(forKey: Keys.secureInputProtection) as? Bool ?? true
         compactMode = defaults.bool(forKey: Keys.compactMode)
         mainShortcut = KeyCombo(
             keyCode: UInt32(defaults.object(forKey: Keys.mainShortcutKeyCode) as? Int ?? Int(kVK_ANSI_V)),
-            carbonModifiers: UInt32(defaults.object(forKey: Keys.mainShortcutModifiers) as? Int ?? Int(cmdKey | shiftKey))
+            carbonModifiers: UInt32(defaults.object(forKey: Keys.mainShortcutModifiers) as? Int ?? Int(cmdKey | shiftKey)),
+            doubleTapModifier: UInt32(defaults.object(forKey: Keys.mainShortcutDoubleTapModifier) as? Int ?? 0)
         )
         stackNextShortcut = KeyCombo(
             keyCode: UInt32(defaults.object(forKey: Keys.stackShortcutKeyCode) as? Int ?? Int(kVK_ANSI_V)),

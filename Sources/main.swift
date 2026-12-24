@@ -29,6 +29,7 @@ if arguments.contains("--help") || arguments.contains("-h") {
       --show-lists-manager        Present the lists manager at launch.
       --select-list NAME          Select a list by name after opening the panel.
       --select-row N              Select row N after opening the panel.
+      --show-filters              Reveal the optional filter strip for screenshots.
       --data-dir PATH             Use an isolated data directory.
     """)
     exit(0)

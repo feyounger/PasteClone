@@ -18,11 +18,19 @@ final class HotKeyManager {
 
     /// Registers (or re-registers) the panel hotkey and the Paste Stack
     /// "paste next" hotkey. Returns which registrations succeeded.
+    ///
+    /// A double-tap panel shortcut has no Carbon key to register; it is
+    /// accepted here and handled by `DoubleTapShortcutMonitor` instead.
     @discardableResult
     func configure(main: KeyCombo, stackNext: KeyCombo) -> (main: Bool, stack: Bool) {
         removeHotKeys()
         guard ensureHandler() else { return (false, false) }
-        let mainOK = registerOne(main, id: 1)
+        let mainOK: Bool
+        if main.isDoubleTapShortcut {
+            mainOK = main.isValidDoubleTapShortcut
+        } else {
+            mainOK = registerOne(main, id: 1)
+        }
         let stackOK = registerOne(stackNext, id: 2)
         return (mainOK, stackOK)
     }

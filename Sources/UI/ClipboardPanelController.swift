@@ -34,14 +34,14 @@ final class PanelBackgroundView: NSView {
         effectView.blendingMode = .behindWindow
         effectView.state = .active
         effectView.wantsLayer = true
-        effectView.layer?.cornerRadius = 16
+        effectView.layer?.cornerRadius = PasteTheme.panelCornerRadius
         effectView.layer?.cornerCurve = .continuous
         effectView.layer?.masksToBounds = true
         addSubview(effectView)
 
         scrimView.translatesAutoresizingMaskIntoConstraints = false
         scrimView.wantsLayer = true
-        scrimView.layer?.cornerRadius = 16
+        scrimView.layer?.cornerRadius = PasteTheme.panelCornerRadius
         scrimView.layer?.cornerCurve = .continuous
         scrimView.layer?.masksToBounds = true
         addSubview(scrimView)
@@ -71,8 +71,21 @@ final class PanelScrimView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     override func draw(_ dirtyRect: NSRect) {
-        NSColor.windowBackgroundColor.withAlphaComponent(0.34).setFill()
-        bounds.fill()
+        let dark = PasteTheme.isDark(effectiveAppearance)
+        NSGraphicsContext.saveGraphicsState()
+        let clip = NSBezierPath(
+            roundedRect: bounds,
+            xRadius: PasteTheme.panelCornerRadius,
+            yRadius: PasteTheme.panelCornerRadius
+        )
+        clip.addClip()
+        PasteTheme.drawPaperBackground(in: bounds, dark: dark)
+        NSGraphicsContext.restoreGraphicsState()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
     }
 }
 
@@ -82,10 +95,20 @@ final class PanelBorderView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let rect = bounds.insetBy(dx: 0.5, dy: 0.5)
-        let path = NSBezierPath(roundedRect: rect, xRadius: 16, yRadius: 16)
-        NSColor.separatorColor.withAlphaComponent(0.55).setStroke()
+        let radius = PasteTheme.panelCornerRadius
+        let path = NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
+        let dark = PasteTheme.isDark(effectiveAppearance)
+        let stroke = dark
+            ? PasteTheme.nsColor(0xFFFFFF, alpha: 0.12)
+            : PasteTheme.nsColor(0x111216, alpha: 0.09)
+        stroke.setStroke()
         path.lineWidth = 1
         path.stroke()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
     }
 }
 
@@ -104,9 +127,17 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
 
     private let backgroundView = PanelBackgroundView()
     private let searchField = NSSearchField()
+    private var searchContainer: SearchBarContainer!
+    private let scopeTabsModel = PanelScopeTabsModel()
+    private var scopeTabsHost: NSHostingView<PanelScopeTabsView>!
+    private var filterBarView: NSView!
+    private let filterButton = ChromeButton(title: "", symbol: "line.3.horizontal.decrease", style: .icon)
+    private var isFilterBarVisible = false
+    private var railTopToFilters: NSLayoutConstraint!
+    private var railTopToTopRow: NSLayoutConstraint!
     private let listPopUpButton: NSPopUpButton = {
         let button = NSPopUpButton(frame: .zero, pullsDown: false)
-        button.controlSize = .regular
+        button.controlSize = .small
         button.font = .systemFont(ofSize: 12)
         return button
     }()
@@ -117,70 +148,44 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
             target: nil,
             action: nil
         )
-        control.segmentStyle = .rounded
+        control.segmentStyle = .capsule
         control.selectedSegment = 0
         return control
     }()
     private let sourceAppPopUpButton: NSPopUpButton = {
         let button = NSPopUpButton(frame: .zero, pullsDown: false)
-        button.controlSize = .regular
+        button.controlSize = .small
         button.font = .systemFont(ofSize: 12)
         return button
     }()
     private let dateFilterPopUpButton: NSPopUpButton = {
         let button = NSPopUpButton(frame: .zero, pullsDown: false)
-        button.controlSize = .regular
-        button.font = .systemFont(ofSize: 12)
-        return button
-    }()
-    private let pinnedOnlyButton: NSButton = {
-        let button = NSButton(checkboxWithTitle: "仅置顶", target: nil, action: nil)
         button.controlSize = .small
         button.font = .systemFont(ofSize: 12)
         return button
     }()
-    private let stackButton: NSButton = {
-        let button = NSButton(title: "粘贴栈", target: nil, action: nil)
-        button.bezelStyle = .rounded
-        button.controlSize = .small
-        button.font = .systemFont(ofSize: 11)
+    private let pinnedOnlyButton: ChromeButton = {
+        let button = ChromeButton(title: "置顶", symbol: "pin", style: .filter)
+        button.setButtonType(.toggle)
         return button
     }()
-    private let addSnippetButton = NSButton(title: "＋ 片段", target: nil, action: nil)
-    private let settingsButton: NSButton = {
-        let image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: "设置") ?? NSImage()
-        let button = NSButton(image: image, target: nil, action: nil)
-        button.bezelStyle = .rounded
-        button.imagePosition = .imageOnly
-        return button
-    }()
-    private let pasteToPopUpButton: NSPopUpButton = {
-        let button = NSPopUpButton(frame: .zero, pullsDown: false)
-        button.controlSize = .small
-        button.bezelStyle = .rounded
-        button.font = .systemFont(ofSize: 11)
-        return button
-    }()
+    private let stackButton = ChromeButton(title: "", symbol: "square.stack.3d.up", style: .icon)
+    private let addSnippetButton = ChromeButton(title: "", symbol: "plus", style: .icon)
+    private let settingsButton = ChromeButton(title: "", symbol: "gearshape", style: .icon)
     private let railModel = ClipboardRailModel()
     private var railHost: NSView!
-    private let previewHost = NSHostingView(rootView: ItemPreviewView(item: nil))
     private var quickLookPanel: QuickLookPanel?
     private var quickLookHost: NSHostingView<ItemPreviewView>?
-    private static let defaultHint = "单击/双击粘贴 · 悬停预览 · ⌘/Shift 多选 · ⌘1–9 快速粘贴 · esc 关闭"
-    private let hintLabel = NSTextField(labelWithString: ClipboardPanelController.defaultHint)
+    private static let defaultHint = "空格大图 · ⌘/Shift 多选 · ⌘1–9 快速粘贴 · Esc 关闭"
+    private static let panelShowDuration: TimeInterval = 0.24
+    private static let panelHideDuration: TimeInterval = 0.16
+    private static let panelTimingFunction = CAMediaTimingFunction(controlPoints: 0.16, 1.0, 0.3, 1.0)
     private let permissionButton: NSButton = {
-        let button = NSButton(title: "开启自动粘贴…", target: nil, action: nil)
-        button.bezelStyle = .rounded
-        button.controlSize = .small
-        button.font = .systemFont(ofSize: 11)
-        button.contentTintColor = .systemOrange
+        let button = ChromeButton(title: "开启自动粘贴", symbol: "lock.open", style: .accentSoft)
         button.isHidden = true
         return button
     }()
     private var permissionButtonWidth: NSLayoutConstraint!
-    private var railTrailingToPreview: NSLayoutConstraint!
-    private var railTrailingToEdge: NSLayoutConstraint!
-    private var previewWidthConstraint: NSLayoutConstraint!
     private let countLabel = NSTextField(labelWithString: "")
 
     private var items: [ClipboardItem] = []
@@ -200,7 +205,6 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
     private var dropOverlayHideWorkItem: DispatchWorkItem?
     private var isHiding = false
     private var hoveredID: String?
-    private var lastPreviewSignature: String?
     private var pendingClickPasteItemID: String?
     private var pendingClickPasteWorkItem: DispatchWorkItem?
     private var pendingClickPasteToken: UUID?
@@ -217,7 +221,7 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
 
     override init() {
         panel = KeyablePanel(
-            contentRect: NSRect(x: 0, y: 0, width: 1220, height: 420),
+            contentRect: NSRect(x: 0, y: 0, width: 1260, height: 350),
             styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel, .resizable],
             backing: .buffered,
             defer: false
@@ -238,7 +242,6 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
             guard let self else { return }
             self.applyCompactLayoutIfNeeded()
             self.updateChrome()
-            self.updatePreview()
         }
         NotificationCenter.default.addObserver(
             forName: .pasteStackDidChange,
@@ -282,21 +285,37 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
         dateFilterPopUpButton.selectItem(at: 0)
         rebuildSourceAppMenu()
         reloadListSelector()
-        rebuildPasteToMenu()
         updateStackButton()
+        railModel.requestReveal()
         reload(preferredID: preferredID, preserveSelection: false)
         updateChrome()
         applyCompactLayoutIfNeeded()
         positionAtBottom()
-        NSApp.activate()
-        // `NSApp.activate()` is cooperative on macOS 14+ and can be refused
-        // while another app is frontmost (for example when summoned by a
-        // global hotkey). Force activation for the shelf so its first click
-        // is never spent merely waking the window.
+
+        // Slide the shelf up from below the screen edge for a smooth, physical
+        // reveal instead of a flat utility-window fade.
+        let finalFrame = panel.frame
+        let startFrame = NSRect(
+            x: finalFrame.minX,
+            y: finalFrame.minY - finalFrame.height * 0.82,
+            width: finalFrame.width,
+            height: finalFrame.height
+        )
+        panel.setFrame(startFrame, display: false)
+        panel.alphaValue = 0
+
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
         panel.makeKey()
         panel.makeFirstResponder(searchField)
+
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = Self.panelShowDuration
+            context.timingFunction = Self.panelTimingFunction
+            panel.animator().setFrame(finalFrame, display: true)
+            panel.animator().alphaValue = 1
+        }
+
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.panel.makeFirstResponder(self.searchField)
@@ -304,16 +323,34 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
     }
 
     func hide(restoreFocus: Bool) {
-        guard panel.isVisible else { return }
+        guard panel.isVisible, !isHiding else { return }
         cancelPendingClickPaste()
         hoveredID = nil
         closeQuickLook()
         isHiding = true
-        panel.orderOut(nil)
-        if restoreFocus, let targetApp, !targetApp.isTerminated {
-            activateApplication(targetApp)
+
+        let finalFrame = panel.frame
+        let endFrame = NSRect(
+            x: finalFrame.minX,
+            y: finalFrame.minY - finalFrame.height * 0.82,
+            width: finalFrame.width,
+            height: finalFrame.height
+        )
+
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = Self.panelHideDuration
+            context.timingFunction = Self.panelTimingFunction
+            panel.animator().setFrame(endFrame, display: true)
+            panel.animator().alphaValue = 0
+        }) { [weak self] in
+            guard let self else { return }
+            panel.orderOut(nil)
+            panel.alphaValue = 1
+            self.isHiding = false
+            if restoreFocus, let targetApp, !targetApp.isTerminated {
+                self.activateApplication(targetApp)
+            }
         }
-        isHiding = false
     }
 
     func databaseDidChange() {
@@ -341,6 +378,10 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
         listSelectionChanged()
     }
 
+    func showFiltersForDebug() {
+        setFilterBarVisible(true)
+    }
+
     // MARK: - Setup
 
     private func setupPanel() {
@@ -351,13 +392,15 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
-        panel.level = .floating
         panel.isFloatingPanel = true
+        // iCopy parks its shelf at the status-bar level so it reliably covers
+        // the Dock when summoned; match that.
+        panel.level = .statusBar
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.becomesKeyOnlyIfNeeded = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
-        panel.animationBehavior = .utilityWindow
+        panel.animationBehavior = .none
         panel.delegate = self
         panel.standardWindowButton(.closeButton)?.isHidden = true
         panel.standardWindowButton(.miniaturizeButton)?.isHidden = true
@@ -366,25 +409,30 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
     }
 
     private func setupContent() {
-        searchField.placeholderString = "搜索剪贴板历史…"
+        // The search field is borderless; its rounded container paints the surface.
+        searchField.placeholderString = "搜索剪贴板…"
         searchField.delegate = self
-        searchField.font = .systemFont(ofSize: 14)
-        searchField.controlSize = .large
+        searchField.font = .systemFont(ofSize: 13.5)
+        searchField.textColor = .labelColor
+        searchField.isBordered = false
+        searchField.isBezeled = false
+        searchField.drawsBackground = false
+        searchField.focusRingType = .none
         searchField.sendsSearchStringImmediately = true
+        searchContainer = SearchBarContainer(searchField: searchField)
 
+        // Menus are retained for the debug/selector paths; the visible list
+        // switcher is the SwiftUI pinboard strip below.
         listPopUpButton.target = self
         listPopUpButton.action = #selector(listSelectionChanged)
-        listPopUpButton.setContentHuggingPriority(.required, for: .horizontal)
-        listPopUpButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         reloadListSelector()
 
         filterControl.target = self
         filterControl.action = #selector(filterChanged)
+        filterControl.font = .systemFont(ofSize: 12, weight: .medium)
 
         sourceAppPopUpButton.target = self
         sourceAppPopUpButton.action = #selector(sourceAppChanged)
-        sourceAppPopUpButton.controlSize = .regular
-        sourceAppPopUpButton.font = .systemFont(ofSize: 12)
 
         dateFilterPopUpButton.target = self
         dateFilterPopUpButton.action = #selector(dateFilterChanged)
@@ -392,49 +440,110 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
 
         pinnedOnlyButton.target = self
         pinnedOnlyButton.action = #selector(pinnedOnlyChanged)
+        pinnedOnlyButton.toolTip = "仅显示置顶条目"
+        pinnedOnlyButton.setContentHuggingPriority(.required, for: .horizontal)
+
+        filterButton.target = self
+        filterButton.action = #selector(filterButtonClicked)
+        filterButton.setAccessibilityLabel("筛选")
+        filterButton.toolTip = "筛选"
+        filterButton.setContentHuggingPriority(.required, for: .horizontal)
 
         stackButton.target = self
         stackButton.action = #selector(stackButtonClicked)
+        stackButton.setAccessibilityLabel("粘贴栈")
+        stackButton.setContentHuggingPriority(.required, for: .horizontal)
+        stackButton.setContentCompressionResistancePriority(.required, for: .horizontal)
 
         addSnippetButton.target = self
         addSnippetButton.action = #selector(addSnippetClicked)
-        addSnippetButton.bezelStyle = .rounded
-        addSnippetButton.controlSize = .small
+        addSnippetButton.setAccessibilityLabel("新建片段")
+        addSnippetButton.toolTip = "新建片段"
+        addSnippetButton.setContentHuggingPriority(.required, for: .horizontal)
+        addSnippetButton.setContentCompressionResistancePriority(.required, for: .horizontal)
 
         settingsButton.target = self
         settingsButton.action = #selector(settingsClicked)
-        settingsButton.controlSize = .small
+        settingsButton.setAccessibilityLabel("设置")
+        settingsButton.toolTip = "设置"
 
-        pasteToPopUpButton.target = self
-        pasteToPopUpButton.action = #selector(pasteToDestinationSelected)
-        rebuildPasteToMenu()
+        scopeTabsHost = NSHostingView(rootView: PanelScopeTabsView(
+            model: scopeTabsModel,
+            onSelect: { [weak self] key in
+                self?.selectScopeFromTabs(key)
+            },
+            onManage: { [weak self] in
+                guard let self else { return }
+                self.hide(restoreFocus: false)
+                self.onManageLists?()
+            },
+            onSaveSmart: { [weak self] in
+                self?.saveCurrentFiltersAsSmartList()
+            }
+        ))
+        scopeTabsHost.translatesAutoresizingMaskIntoConstraints = false
 
         let railView = ClipboardRailView(model: railModel) { [weak self] command in
             self?.handleRailCommand(command)
         }
         railHost = NSHostingView(rootView: railView)
 
-        hintLabel.font = .systemFont(ofSize: 11)
-        hintLabel.textColor = .secondaryLabelColor
-        hintLabel.lineBreakMode = .byTruncatingTail
-        hintLabel.maximumNumberOfLines = 1
-        hintLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-
         permissionButton.target = self
         permissionButton.action = #selector(permissionButtonClicked)
         permissionButton.setContentHuggingPriority(.required, for: .horizontal)
         permissionButton.setContentCompressionResistancePriority(.required, for: .horizontal)
 
-        countLabel.font = .systemFont(ofSize: 11)
+        countLabel.font = .systemFont(ofSize: 11.5, weight: .medium)
         countLabel.textColor = .secondaryLabelColor
         countLabel.alignment = .right
         countLabel.lineBreakMode = .byTruncatingTail
         countLabel.maximumNumberOfLines = 1
 
+        // A slim, optional filter strip keeps the default chrome as quiet as Paste.
+        filterBarView = NSView()
+        filterBarView.translatesAutoresizingMaskIntoConstraints = false
+        filterBarView.isHidden = true
+        let filterSubviews: [NSView] = [
+            filterControl, sourceAppPopUpButton, dateFilterPopUpButton, pinnedOnlyButton, countLabel
+        ]
+        for view in filterSubviews {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            filterBarView.addSubview(view)
+        }
+
+        NSLayoutConstraint.activate([
+            filterControl.leadingAnchor.constraint(equalTo: filterBarView.leadingAnchor),
+            filterControl.centerYAnchor.constraint(equalTo: filterBarView.centerYAnchor),
+            filterControl.heightAnchor.constraint(equalToConstant: 28),
+
+            sourceAppPopUpButton.leadingAnchor.constraint(equalTo: filterControl.trailingAnchor, constant: 8),
+            sourceAppPopUpButton.centerYAnchor.constraint(equalTo: filterBarView.centerYAnchor),
+            sourceAppPopUpButton.widthAnchor.constraint(equalToConstant: 116),
+            sourceAppPopUpButton.heightAnchor.constraint(equalToConstant: 26),
+
+            dateFilterPopUpButton.leadingAnchor.constraint(equalTo: sourceAppPopUpButton.trailingAnchor, constant: 6),
+            dateFilterPopUpButton.centerYAnchor.constraint(equalTo: filterControl.centerYAnchor),
+            dateFilterPopUpButton.widthAnchor.constraint(equalToConstant: 90),
+            dateFilterPopUpButton.heightAnchor.constraint(equalToConstant: 26),
+
+            pinnedOnlyButton.leadingAnchor.constraint(equalTo: dateFilterPopUpButton.trailingAnchor, constant: 6),
+            pinnedOnlyButton.centerYAnchor.constraint(equalTo: filterControl.centerYAnchor),
+            pinnedOnlyButton.heightAnchor.constraint(equalToConstant: 28),
+            pinnedOnlyButton.trailingAnchor.constraint(lessThanOrEqualTo: countLabel.leadingAnchor, constant: -10),
+
+            countLabel.trailingAnchor.constraint(equalTo: filterBarView.trailingAnchor),
+            countLabel.centerYAnchor.constraint(equalTo: filterControl.centerYAnchor),
+            countLabel.heightAnchor.constraint(equalToConstant: 16)
+        ])
+
+        let actionsStack = NSStackView(views: [filterButton, stackButton, addSnippetButton, settingsButton])
+        actionsStack.orientation = .horizontal
+        actionsStack.alignment = .centerY
+        actionsStack.spacing = 8
+        actionsStack.translatesAutoresizingMaskIntoConstraints = false
+
         let subviews: [NSView] = [
-            searchField, listPopUpButton, filterControl, sourceAppPopUpButton, dateFilterPopUpButton,
-            pinnedOnlyButton, stackButton, addSnippetButton, settingsButton, pasteToPopUpButton,
-            railHost, previewHost, hintLabel, permissionButton, countLabel
+            searchContainer, scopeTabsHost, actionsStack, filterBarView, railHost, permissionButton
         ]
         for view in subviews {
             view.translatesAutoresizingMaskIntoConstraints = false
@@ -442,83 +551,52 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
         }
 
         NSLayoutConstraint.activate([
-            searchField.topAnchor.constraint(equalTo: backgroundView.topAnchor, constant: 14),
-            searchField.leadingAnchor.constraint(equalTo: backgroundView.leadingAnchor, constant: 14),
-            searchField.trailingAnchor.constraint(equalTo: backgroundView.trailingAnchor, constant: -14),
-            searchField.heightAnchor.constraint(equalToConstant: 32),
+            searchContainer.leadingAnchor.constraint(equalTo: backgroundView.leadingAnchor, constant: 22),
+            searchContainer.topAnchor.constraint(equalTo: backgroundView.topAnchor, constant: 18),
+            searchContainer.widthAnchor.constraint(equalToConstant: 280),
+            searchContainer.heightAnchor.constraint(equalToConstant: 36),
 
-            listPopUpButton.topAnchor.constraint(equalTo: searchField.bottomAnchor, constant: 10),
-            listPopUpButton.leadingAnchor.constraint(equalTo: backgroundView.leadingAnchor, constant: 14),
-            listPopUpButton.widthAnchor.constraint(equalToConstant: 160),
-            listPopUpButton.heightAnchor.constraint(equalToConstant: 24),
+            scopeTabsHost.leadingAnchor.constraint(equalTo: searchContainer.trailingAnchor, constant: 18),
+            scopeTabsHost.centerYAnchor.constraint(equalTo: searchContainer.centerYAnchor),
+            scopeTabsHost.heightAnchor.constraint(equalToConstant: 32),
+            scopeTabsHost.trailingAnchor.constraint(lessThanOrEqualTo: actionsStack.leadingAnchor, constant: -18),
 
-            filterControl.topAnchor.constraint(equalTo: searchField.bottomAnchor, constant: 10),
-            filterControl.leadingAnchor.constraint(equalTo: listPopUpButton.trailingAnchor, constant: 8),
-            filterControl.heightAnchor.constraint(equalToConstant: 24),
+            actionsStack.trailingAnchor.constraint(equalTo: backgroundView.trailingAnchor, constant: -22),
+            actionsStack.centerYAnchor.constraint(equalTo: searchContainer.centerYAnchor),
+            actionsStack.heightAnchor.constraint(equalToConstant: 32),
 
-            sourceAppPopUpButton.leadingAnchor.constraint(equalTo: filterControl.trailingAnchor, constant: 8),
-            sourceAppPopUpButton.centerYAnchor.constraint(equalTo: filterControl.centerYAnchor),
-            sourceAppPopUpButton.widthAnchor.constraint(equalToConstant: 132),
-            sourceAppPopUpButton.heightAnchor.constraint(equalToConstant: 24),
+            filterButton.widthAnchor.constraint(equalToConstant: 32),
+            filterButton.heightAnchor.constraint(equalToConstant: 32),
+            stackButton.widthAnchor.constraint(equalToConstant: 32),
+            stackButton.heightAnchor.constraint(equalToConstant: 32),
+            addSnippetButton.widthAnchor.constraint(equalToConstant: 32),
+            addSnippetButton.heightAnchor.constraint(equalToConstant: 32),
+            settingsButton.widthAnchor.constraint(equalToConstant: 32),
+            settingsButton.heightAnchor.constraint(equalToConstant: 32),
 
-            dateFilterPopUpButton.leadingAnchor.constraint(equalTo: sourceAppPopUpButton.trailingAnchor, constant: 6),
-            dateFilterPopUpButton.centerYAnchor.constraint(equalTo: filterControl.centerYAnchor),
-            dateFilterPopUpButton.widthAnchor.constraint(equalToConstant: 108),
-            dateFilterPopUpButton.heightAnchor.constraint(equalToConstant: 24),
+            filterBarView.topAnchor.constraint(equalTo: searchContainer.bottomAnchor, constant: 8),
+            filterBarView.leadingAnchor.constraint(equalTo: backgroundView.leadingAnchor, constant: 22),
+            filterBarView.trailingAnchor.constraint(equalTo: backgroundView.trailingAnchor, constant: -22),
+            filterBarView.heightAnchor.constraint(equalToConstant: 28),
 
-            pinnedOnlyButton.leadingAnchor.constraint(equalTo: dateFilterPopUpButton.trailingAnchor, constant: 6),
-            pinnedOnlyButton.centerYAnchor.constraint(equalTo: filterControl.centerYAnchor),
+            railHost.leadingAnchor.constraint(equalTo: backgroundView.leadingAnchor, constant: 16),
+            railHost.trailingAnchor.constraint(equalTo: backgroundView.trailingAnchor, constant: -16),
+            railHost.bottomAnchor.constraint(equalTo: backgroundView.bottomAnchor, constant: -8),
 
-            settingsButton.trailingAnchor.constraint(equalTo: backgroundView.trailingAnchor, constant: -14),
-            settingsButton.centerYAnchor.constraint(equalTo: filterControl.centerYAnchor),
-            settingsButton.widthAnchor.constraint(equalToConstant: 28),
-            settingsButton.heightAnchor.constraint(equalToConstant: 24),
-
-            addSnippetButton.trailingAnchor.constraint(equalTo: settingsButton.leadingAnchor, constant: -6),
-            addSnippetButton.centerYAnchor.constraint(equalTo: filterControl.centerYAnchor),
-            addSnippetButton.heightAnchor.constraint(equalToConstant: 24),
-
-            stackButton.trailingAnchor.constraint(equalTo: addSnippetButton.leadingAnchor, constant: -8),
-            stackButton.centerYAnchor.constraint(equalTo: filterControl.centerYAnchor),
-            stackButton.heightAnchor.constraint(equalToConstant: 24),
-            pinnedOnlyButton.trailingAnchor.constraint(lessThanOrEqualTo: stackButton.leadingAnchor, constant: -8),
-
-            railHost.topAnchor.constraint(equalTo: filterControl.bottomAnchor, constant: 10),
-            railHost.leadingAnchor.constraint(equalTo: backgroundView.leadingAnchor, constant: 14),
-            railHost.bottomAnchor.constraint(equalTo: pasteToPopUpButton.topAnchor, constant: -10),
-
-            previewHost.topAnchor.constraint(equalTo: railHost.topAnchor),
-            previewHost.trailingAnchor.constraint(equalTo: backgroundView.trailingAnchor, constant: -14),
-            previewHost.bottomAnchor.constraint(equalTo: railHost.bottomAnchor),
-
-            pasteToPopUpButton.leadingAnchor.constraint(equalTo: backgroundView.leadingAnchor, constant: 14),
-            pasteToPopUpButton.bottomAnchor.constraint(equalTo: backgroundView.bottomAnchor, constant: -10),
-            pasteToPopUpButton.widthAnchor.constraint(equalToConstant: 112),
-            pasteToPopUpButton.heightAnchor.constraint(equalToConstant: 20),
-
-            hintLabel.leadingAnchor.constraint(equalTo: pasteToPopUpButton.trailingAnchor, constant: 10),
-            hintLabel.centerYAnchor.constraint(equalTo: pasteToPopUpButton.centerYAnchor),
-            hintLabel.heightAnchor.constraint(equalToConstant: 14),
-            hintLabel.trailingAnchor.constraint(equalTo: permissionButton.leadingAnchor, constant: -8),
-
-            permissionButton.centerYAnchor.constraint(equalTo: pasteToPopUpButton.centerYAnchor),
-            permissionButton.heightAnchor.constraint(equalToConstant: 20),
-
-            countLabel.trailingAnchor.constraint(equalTo: backgroundView.trailingAnchor, constant: -14),
-            countLabel.centerYAnchor.constraint(equalTo: pasteToPopUpButton.centerYAnchor),
-            countLabel.heightAnchor.constraint(equalToConstant: 14),
-            permissionButton.trailingAnchor.constraint(equalTo: countLabel.leadingAnchor, constant: -8)
+            permissionButton.bottomAnchor.constraint(equalTo: backgroundView.bottomAnchor, constant: -12),
+            permissionButton.heightAnchor.constraint(equalToConstant: 26),
+            permissionButton.trailingAnchor.constraint(equalTo: backgroundView.trailingAnchor, constant: -22)
         ])
+
+        railTopToTopRow = railHost.topAnchor.constraint(equalTo: searchContainer.bottomAnchor, constant: 10)
+        railTopToFilters = railHost.topAnchor.constraint(equalTo: filterBarView.bottomAnchor, constant: 10)
+        railTopToTopRow.isActive = true
 
         permissionButtonWidth = permissionButton.widthAnchor.constraint(equalToConstant: 0)
         permissionButtonWidth.isActive = true
-        previewWidthConstraint = previewHost.widthAnchor.constraint(equalToConstant: 360)
-        previewWidthConstraint.isActive = true
-        railTrailingToPreview = railHost.trailingAnchor.constraint(equalTo: previewHost.leadingAnchor, constant: -12)
-        railTrailingToEdge = railHost.trailingAnchor.constraint(equalTo: backgroundView.trailingAnchor, constant: -14)
-        railTrailingToPreview.isActive = true
-        countLabel.setContentHuggingPriority(.required, for: .horizontal)
-        countLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        updateStackButton()
+        updatePinnedButton()
+        refreshFilterButtonStyle()
     }
 
     private func setupKeyMonitor() {
@@ -579,17 +657,18 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
     }
 
     private func positionAtBottom() {
-        let size = panel.frame.size
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) })
             ?? NSScreen.main
             ?? NSScreen.screens.first
         guard let screen else { return }
-        let visible = screen.visibleFrame
-        var x = visible.midX - size.width / 2
-        x = min(max(x, visible.minX + 12), visible.maxX - size.width - 12)
-        let y = visible.minY + 12
-        panel.setFrameOrigin(NSPoint(x: x, y: y))
+        // iCopy docks its shelf flush against the bottom of the screen and spans
+        // the full width, so the cards feel like an extension of the desktop.
+        let width = min(max(screen.frame.width, panel.minSize.width), panel.maxSize.width)
+        let height = panel.frame.height
+        let x = screen.frame.midX - width / 2
+        let y = screen.frame.minY
+        panel.setFrame(NSRect(x: x, y: y, width: width, height: height), display: true)
     }
 
     // MARK: - Ad-hoc filters, layout and paste stack
@@ -655,12 +734,63 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
     @objc private func pinnedOnlyChanged() {
         cancelPendingClickPaste()
         pinnedOnly = pinnedOnlyButton.state == .on
+        updatePinnedButton()
         reload(preferredID: nil, preserveSelection: true)
         focusSearchField()
     }
 
+    private func updatePinnedButton() {
+        pinnedOnlyButton.update(style: pinnedOnly ? .filterActive : .filter)
+    }
+
     private var hasAdHocFilters: Bool {
         currentSourceAppBundle != nil || currentDateFilter != .any || pinnedOnly
+    }
+
+    private func refreshFilterButtonStyle() {
+        let active = filter != .all || hasAdHocFilters
+        filterButton.update(style: (isFilterBarVisible || active) ? .accentSoft : .icon)
+        filterButton.toolTip = isFilterBarVisible ? "收起筛选" : (active ? "筛选已启用" : "筛选")
+        filterButton.setAccessibilityLabel(isFilterBarVisible ? "收起筛选" : "筛选")
+    }
+
+    @objc private func filterButtonClicked() {
+        setFilterBarVisible(!isFilterBarVisible)
+    }
+
+    private func setFilterBarVisible(_ visible: Bool) {
+        guard isFilterBarVisible != visible else { return }
+        isFilterBarVisible = visible
+        if visible {
+            filterBarView.alphaValue = 0
+            filterBarView.isHidden = false
+            railTopToTopRow.isActive = false
+            railTopToFilters.isActive = true
+        } else {
+            railTopToFilters.isActive = false
+            railTopToTopRow.isActive = true
+        }
+        refreshFilterButtonStyle()
+        backgroundView.needsLayout = true
+        backgroundView.layoutSubtreeIfNeeded()
+
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.2
+            context.timingFunction = Self.panelTimingFunction
+            filterBarView.animator().alphaValue = visible ? 1 : 0
+        }) { [weak self] in
+            guard let self, !visible else { return }
+            self.filterBarView.isHidden = true
+            self.filterBarView.alphaValue = 1
+        }
+    }
+
+    private func selectScopeFromTabs(_ key: String) {
+        cancelPendingClickPaste()
+        currentScope = scope(from: key)
+        reloadListSelector()
+        reload(preferredID: nil, preserveSelection: true)
+        focusSearchField()
     }
 
     private func applyCompactLayoutIfNeeded(force: Bool = false) {
@@ -668,14 +798,14 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
         if !force, appliedCompactMode == compact { return }
         appliedCompactMode = compact
         railModel.isCompact = compact
-        previewHost.isHidden = compact
-        railTrailingToPreview.isActive = !compact
-        railTrailingToEdge.isActive = compact
-        panel.minSize = compact ? NSSize(width: 1000, height: 330) : NSSize(width: 1040, height: 400)
-        panel.maxSize = NSSize(width: 1800, height: 900)
-        let target = compact ? NSSize(width: 1000, height: 330) : NSSize(width: 1220, height: 420)
-        if panel.frame.size != target {
-            panel.setFrame(NSRect(origin: panel.frame.origin, size: target), display: true)
+        panel.minSize = compact ? NSSize(width: 760, height: 250) : NSSize(width: 900, height: 330)
+        panel.maxSize = NSSize(width: 6000, height: 900)
+        let targetHeight: CGFloat = compact ? 280 : 350
+        if Swift.abs(panel.frame.height - targetHeight) > 1 {
+            panel.setFrame(
+                NSRect(origin: panel.frame.origin, size: NSSize(width: panel.frame.width, height: targetHeight)),
+                display: true
+            )
             positionAtBottom()
         }
     }
@@ -683,8 +813,12 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
     private func updateStackButton() {
         let manager = PasteStackManager.shared
         let pending = manager.totalCount - manager.completedCount
-        stackButton.title = pending > 0 ? "粘贴栈 \(pending)" : "粘贴栈"
-        stackButton.contentTintColor = pending > 0 ? .controlAccentColor : nil
+        stackButton.update(
+            title: "",
+            symbol: "square.stack.3d.up",
+            style: pending > 0 ? .accentSoft : .icon
+        )
+        stackButton.toolTip = pending > 0 ? "粘贴栈 · 剩余 \(pending) 项" : "粘贴栈"
     }
 
     @objc private func stackButtonClicked() {
@@ -1113,9 +1247,28 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
 
         listPopUpButton.menu = menu
         let key = scopeKey(currentScope)
+        var tabs: [PanelScopeTab] = [
+            PanelScopeTab(key: "all", title: "剪贴板", colorHex: nil, symbol: nil, isSmart: false)
+        ]
+        tabs += lists.map {
+            PanelScopeTab(key: "custom:\($0.id)", title: $0.name, colorHex: $0.colorHex, symbol: nil, isSmart: false)
+        }
+        tabs += smartLists.map {
+            PanelScopeTab(
+                key: "smart:\($0.id)",
+                title: $0.name,
+                colorHex: $0.colorHex,
+                symbol: $0.icon ?? "bolt.fill",
+                isSmart: true
+            )
+        }
+        scopeTabsModel.tabs = tabs
+        scopeTabsModel.selectedKey = key
+
         if let selected = menu.items.first(where: { ($0.representedObject as? String) == key }) {
             listPopUpButton.select(selected)
         } else {
+            scopeTabsModel.selectedKey = "all"
             listPopUpButton.select(allItem)
         }
     }
@@ -1137,57 +1290,6 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
         image.size = NSSize(width: 14, height: 14)
         image.isTemplate = true
         return image
-    }
-
-    // MARK: - Paste destination chooser
-
-    private func runningAppsForPaste() -> [NSRunningApplication] {
-        NSWorkspace.shared.runningApplications
-            .filter {
-                $0.activationPolicy == .regular
-                    && !$0.isTerminated
-                    && $0.bundleIdentifier != AppPaths.bundleIdentifier
-            }
-            .sorted {
-                ($0.localizedName ?? "").localizedCaseInsensitiveCompare($1.localizedName ?? "") == .orderedAscending
-            }
-    }
-
-    private func rebuildPasteToMenu() {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-
-        let titleItem = NSMenuItem(title: "粘贴到…", action: nil, keyEquivalent: "")
-        titleItem.isEnabled = true
-        menu.addItem(titleItem)
-
-        for app in runningAppsForPaste() {
-            let item = NSMenuItem(
-                title: app.localizedName ?? app.bundleIdentifier ?? "应用",
-                action: nil,
-                keyEquivalent: ""
-            )
-            item.representedObject = app
-            item.image = app.icon
-            item.isEnabled = true
-            menu.addItem(item)
-        }
-
-        pasteToPopUpButton.menu = menu
-        pasteToPopUpButton.selectItem(at: 0)
-    }
-
-    @objc private func pasteToDestinationSelected() {
-        cancelPendingClickPaste()
-        let selected = pasteToPopUpButton.selectedItem
-        pasteToPopUpButton.selectItem(at: 0)
-        guard let app = selected?.representedObject as? NSRunningApplication else { return }
-        let targets = selectedItems
-        guard !targets.isEmpty else {
-            NSSound.beep()
-            return
-        }
-        performPaste(items: targets, to: app, forcePaste: true)
     }
 
     // MARK: - Data
@@ -1229,8 +1331,8 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
             window.backgroundColor = .clear
             window.isOpaque = false
             window.hasShadow = true
-            window.level = .floating
             window.isFloatingPanel = true
+            window.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
             window.hidesOnDeactivate = false
             window.isReleasedWhenClosed = false
             window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
@@ -1243,7 +1345,13 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
         quickLookHost?.rootView = ItemPreviewView(item: item)
         if let window = quickLookPanel {
             positionQuickLook(window)
+            window.alphaValue = 0
             window.orderFrontRegardless()
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.16
+                context.timingFunction = Self.panelTimingFunction
+                window.animator().alphaValue = 1
+            }
         }
     }
 
@@ -1261,7 +1369,15 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
     }
 
     private func closeQuickLook() {
-        quickLookPanel?.orderOut(nil)
+        guard let window = quickLookPanel, window.isVisible else { return }
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.13
+            context.timingFunction = Self.panelTimingFunction
+            window.animator().alphaValue = 0
+        }) {
+            window.orderOut(nil)
+            window.alphaValue = 1
+        }
     }
 
     private func toggleQuickLook() {
@@ -1311,17 +1427,14 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
             guard hoveredID != id,
                   items.contains(where: { $0.id == id }) else { return }
             hoveredID = id
-            updatePreview()
         } else if hoveredID == id {
             hoveredID = nil
-            updatePreview()
         }
     }
 
     private func clearHoverPreview() {
         guard hoveredID != nil else { return }
         hoveredID = nil
-        updatePreview()
     }
 
     private func setSelection(
@@ -1344,7 +1457,6 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
         if scroll {
             railModel.requestScroll()
         }
-        updatePreview()
         updateChrome()
     }
 
@@ -1525,6 +1637,7 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
         } else {
             setSelection([], primary: nil, anchor: nil)
         }
+        refreshFilterButtonStyle()
     }
 
     private func updateChrome() {
@@ -1534,17 +1647,10 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
         if trusted || copyOnly {
             permissionButton.isHidden = true
             permissionButtonWidth.constant = 0
-            hintLabel.stringValue = copyOnly
-                ? "仅复制模式 · 悬停预览 · ⌘/Shift 多选 · ⌘1–9 快速复制 · esc 关闭"
-                : Self.defaultHint
-            hintLabel.textColor = .secondaryLabelColor
-            hintLabel.toolTip = nil
         } else {
             permissionButton.isHidden = false
             permissionButtonWidth.constant = 118
-            hintLabel.stringValue = "⚠︎ 未授权：单击只会复制"
-            hintLabel.textColor = .systemOrange
-            hintLabel.toolTip = "开启辅助功能权限后，单击条目可直接粘贴到当前应用的光标处"
+            permissionButton.toolTip = "未授权：单击只会复制。开启辅助功能权限后，单击条目可直接粘贴到当前应用的光标处"
         }
 
         var parts: [String] = []
@@ -1562,50 +1668,6 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
         Permissions.requestAccessibilityPrompt()
         Permissions.openAccessibilitySettings()
         HUDController.shared.show("请在系统设置中开启 PasteClone 的辅助功能权限")
-    }
-
-    private func updatePreview() {
-        let hoveredItem = hoveredID.flatMap { id in
-            items.first(where: { $0.id == id })
-        }
-        if let item = hoveredItem ?? selectedItem {
-            let signature = "item:\(item.id):\(item.updatedAt.timeIntervalSince1970):\(item.contentHash):\(item.isPinned):\(item.title ?? "")"
-            guard signature != lastPreviewSignature else { return }
-            lastPreviewSignature = signature
-            previewHost.rootView = ItemPreviewView(item: item)
-            return
-        }
-        let title: String
-        let hint: String
-        if !AppSettings.shared.monitorEnabled {
-            title = "监控已暂停"
-            hint = "可在菜单栏选择“恢复监控”"
-        } else if !items.isEmpty, railModel.selectedIDs.isEmpty {
-            title = "没有选中条目"
-            hint = "使用方向键或点击选择一个条目"
-        } else if !query.isEmpty {
-            title = "没有结果"
-            hint = "没有匹配“\(query)”的条目"
-        } else if hasAdHocFilters {
-            title = "没有结果"
-            hint = "没有符合当前来源、时间或置顶筛选的条目"
-        } else if filter != .all {
-            title = "当前列表为空"
-            hint = "复制一些内容，或切换到“全部”"
-        } else if case .smart = currentScope {
-            title = "智能列表为空"
-            hint = "没有符合条件的条目"
-        } else if case .custom = currentScope {
-            title = "列表为空"
-            hint = "右键条目并选择“添加到列表”"
-        } else {
-            title = "没有可预览的内容"
-            hint = "复制一些内容，再按 ⌘⇧V"
-        }
-        let signature = "empty:\(title):\(hint)"
-        guard signature != lastPreviewSignature else { return }
-        lastPreviewSignature = signature
-        previewHost.rootView = ItemPreviewView(item: nil, emptyTitle: title, emptyHint: hint)
     }
 
     // MARK: - Keyboard
@@ -2206,9 +2268,7 @@ final class ClipboardPanelController: NSObject, NSSearchFieldDelegate, NSWindowD
             saveCurrentFiltersAsSmartList()
             return
         }
-        currentScope = scope(from: key)
-        reload(preferredID: nil, preserveSelection: true)
-        focusSearchField()
+        selectScopeFromTabs(key)
     }
 
     @objc private func addSnippetClicked() {

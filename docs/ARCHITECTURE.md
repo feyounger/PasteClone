@@ -33,8 +33,10 @@ Paste ─────▶ PasteboardWriter ────────────�
 | `Sources/main.swift` | Version info, `--data-dir`, `--self-test`, and screenshot/debug options |
 | `Sources/App/AppDelegate.swift` | Lifecycle, menu bar, panel display, external app tracking, editor/settings window entry points |
 | `Sources/App/AppSettings.swift` | UserDefaults settings and notifications: paste mode, single-click behavior, excluded apps, hotkeys, compact mode, etc. |
-| `Sources/App/HotKeyManager.swift` | Carbon `RegisterEventHotKey`; two global hotkeys: main panel and paste-stack next item |
-| `Sources/App/KeyCombo.swift` | Shortcut model, Carbon modifier conversion, display text |
+| `Sources/App/HotKeyManager.swift` | Carbon `RegisterEventHotKey` for key-combination shortcuts (main panel and paste-stack next item) |
+| `Sources/App/DoubleTapModifierDetector.swift` | Pure state machine that recognizes a double-tap of one modifier key |
+| `Sources/App/DoubleTapShortcutMonitor.swift` | Global/local `flagsChanged` monitor for the main panel's modifier double-tap shortcut (needs Accessibility permission) |
+| `Sources/App/KeyCombo.swift` | Shortcut model (key combination or modifier double-tap), Carbon modifier conversion, display text |
 | `Sources/App/PasteStackManager.swift` | In-session paste stack state (item IDs, progress, ordering, advance) |
 | `Sources/App/Permissions.swift` | Accessibility permission check, hints, and the System Settings entry |
 | `Sources/App/LoginItemManager.swift` | `SMAppService` login item |
@@ -175,6 +177,6 @@ Preferred places for new features:
 - New filter conditions: `SmartListField`/`SmartListRule`, `Database.ruleClause`, `Database.fetchItems`
 - New list capabilities: list migrations and `ListsManagerView`, the scope branch of `fetchItems`
 - New data types: `ClipboardItem` + `ClipboardCapture` + `ClipboardRailView`/`ItemPreviewView` + writer logic
-- Global hotkeys: `KeyCombo` (display and recording) → `HotKeyManager` (registration) → `AppDelegate` (actions)
+- Global hotkeys: `KeyCombo` (display and recording) → `HotKeyManager` (key-combination registration) or `DoubleTapShortcutMonitor` (single-modifier double-tap) → `AppDelegate` (actions)
 
 Any new schema change requires updating `Database.migrate()` and `SelfTest` together.

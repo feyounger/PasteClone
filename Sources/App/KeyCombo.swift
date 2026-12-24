@@ -4,6 +4,9 @@ import Carbon
 struct KeyCombo: Equatable {
     var keyCode: UInt32
     var carbonModifiers: UInt32
+    /// Non-zero when the shortcut is a double-tap of one modifier key
+    /// (for example ⌘ twice). `keyCode` and `carbonModifiers` are unused then.
+    var doubleTapModifier: UInt32 = 0
 
     static let defaultTogglePanel = KeyCombo(
         keyCode: UInt32(kVK_ANSI_V),
@@ -15,16 +18,50 @@ struct KeyCombo: Equatable {
         carbonModifiers: UInt32(cmdKey | optionKey)
     )
 
+    static let doubleTapModifierMask = UInt32(cmdKey | optionKey | controlKey | shiftKey)
+
+    static func doubleTap(_ modifier: UInt32) -> KeyCombo {
+        KeyCombo(keyCode: 0, carbonModifiers: 0, doubleTapModifier: modifier)
+    }
+
+    static func isValidDoubleTapModifier(_ modifier: UInt32) -> Bool {
+        modifier != 0
+            && (modifier & ~doubleTapModifierMask) == 0
+            && modifier.nonzeroBitCount == 1
+    }
+
+    var isDoubleTapShortcut: Bool {
+        doubleTapModifier != 0
+    }
+
+    var isValidDoubleTapShortcut: Bool {
+        isDoubleTapShortcut && Self.isValidDoubleTapModifier(doubleTapModifier)
+    }
+
     var isValidGlobalShortcut: Bool {
-        carbonModifiers & UInt32(cmdKey | optionKey | controlKey) != 0
+        !isDoubleTapShortcut && carbonModifiers & UInt32(cmdKey | optionKey | controlKey) != 0
+    }
+
+    /// Either a Carbon-registerable key combination or a modifier double-tap.
+    var isValidShortcut: Bool {
+        isDoubleTapShortcut ? isValidDoubleTapShortcut : isValidGlobalShortcut
+    }
+
+    /// Stable identity used to detect settings changes.
+    var signature: String {
+        "\(keyCode)-\(carbonModifiers)-\(doubleTapModifier)"
     }
 
     var modifierSymbols: String {
+        Self.symbols(forModifiers: isDoubleTapShortcut ? doubleTapModifier : carbonModifiers)
+    }
+
+    static func symbols(forModifiers modifiers: UInt32) -> String {
         var result = ""
-        if carbonModifiers & UInt32(controlKey) != 0 { result += "⌃" }
-        if carbonModifiers & UInt32(optionKey) != 0 { result += "⌥" }
-        if carbonModifiers & UInt32(shiftKey) != 0 { result += "⇧" }
-        if carbonModifiers & UInt32(cmdKey) != 0 { result += "⌘" }
+        if modifiers & UInt32(controlKey) != 0 { result += "⌃" }
+        if modifiers & UInt32(optionKey) != 0 { result += "⌥" }
+        if modifiers & UInt32(shiftKey) != 0 { result += "⇧" }
+        if modifiers & UInt32(cmdKey) != 0 { result += "⌘" }
         return result
     }
 
@@ -33,10 +70,14 @@ struct KeyCombo: Equatable {
     }
 
     var display: String {
-        modifierSymbols + keyName
+        if isDoubleTapShortcut {
+            return "双击 \(Self.symbols(forModifiers: doubleTapModifier))"
+        }
+        return modifierSymbols + keyName
     }
 
     var menuModifiers: NSEvent.ModifierFlags {
+        guard !isDoubleTapShortcut else { return [] }
         var flags: NSEvent.ModifierFlags = []
         if carbonModifiers & UInt32(controlKey) != 0 { flags.insert(.control) }
         if carbonModifiers & UInt32(optionKey) != 0 { flags.insert(.option) }
@@ -48,6 +89,7 @@ struct KeyCombo: Equatable {
     /// Returns a lower-case key equivalent suitable for NSMenuItem, or nil
     /// for keys that are not normal menu key equivalents.
     var menuKeyEquivalent: String? {
+        guard !isDoubleTapShortcut else { return nil }
         guard let name = KeyCodeNames.menuEquivalent(for: keyCode) else { return nil }
         return name
     }

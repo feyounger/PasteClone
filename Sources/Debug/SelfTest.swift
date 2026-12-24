@@ -1,4 +1,6 @@
 import Foundation
+import AppKit
+import Carbon
 
 enum SelfTest {
     static func run() -> Int32 {
@@ -378,6 +380,113 @@ enum SelfTest {
             TextTransformation.available(for: "not json").contains(.trim)
                 && !TextTransformation.available(for: "not json").contains(.prettyJSON),
             "快捷处理只提供适用的转换"
+        )
+
+        // Modifier double-tap shortcuts (for example ⌘ twice).
+        let doubleTapCommand = KeyCombo.doubleTap(UInt32(cmdKey))
+        check(
+            doubleTapCommand.isDoubleTapShortcut && doubleTapCommand.isValidDoubleTapShortcut,
+            "双击 ⌘ 是合法快捷键"
+        )
+        check(doubleTapCommand.display == "双击 ⌘", "双击快捷键显示为“双击 ⌘”")
+        check(
+            doubleTapCommand.menuKeyEquivalent == nil && doubleTapCommand.menuModifiers.isEmpty,
+            "双击快捷键不占用菜单键等价"
+        )
+        check(
+            !KeyCombo.doubleTap(UInt32(cmdKey | optionKey)).isValidDoubleTapShortcut,
+            "双击只接受单个修饰键"
+        )
+        check(
+            KeyCombo.defaultTogglePanel.isValidGlobalShortcut
+                && !KeyCombo.defaultTogglePanel.isDoubleTapShortcut,
+            "常规组合键仍然有效"
+        )
+
+        var detector = DoubleTapModifierDetector(
+            allowedModifiers: KeyCombo.doubleTapModifierMask,
+            interval: 0.4
+        )
+        check(
+            detector.handleFlagsChanged(modifiers: .command, timestamp: 1.0) == nil,
+            "按下 ⌘ 本身不触发"
+        )
+        check(
+            detector.handleFlagsChanged(modifiers: [], timestamp: 1.1)
+                == .firstTap(UInt32(cmdKey)),
+            "第一下 ⌘ 进入等待第二击"
+        )
+        check(detector.pendingTapModifier == UInt32(cmdKey), "记录等待中的修饰键")
+        check(
+            detector.handleFlagsChanged(modifiers: .command, timestamp: 1.2) == nil,
+            "第二下 ⌘ 按下时不提前触发"
+        )
+        check(
+            detector.handleFlagsChanged(modifiers: [], timestamp: 1.3)
+                == .doubleTap(UInt32(cmdKey)),
+            "连续两下 ⌘ 触发双击快捷键"
+        )
+        check(detector.pendingTapModifier == nil, "双击触发后状态重置")
+        _ = detector.handleFlagsChanged(modifiers: .command, timestamp: 1.4)
+        check(
+            detector.handleFlagsChanged(modifiers: [], timestamp: 1.5)
+                == .firstTap(UInt32(cmdKey)),
+            "触发后的下一次单击重新开始计数"
+        )
+
+        detector.reset()
+        _ = detector.handleFlagsChanged(modifiers: .command, timestamp: 2.0)
+        check(
+            detector.handleFlagsChanged(modifiers: [], timestamp: 2.1)
+                == .firstTap(UInt32(cmdKey)),
+            "慢速第一击不触发"
+        )
+        _ = detector.handleFlagsChanged(modifiers: .command, timestamp: 2.6)
+        check(
+            detector.handleFlagsChanged(modifiers: [], timestamp: 2.7)
+                == .firstTap(UInt32(cmdKey)),
+            "超过间隔后重新算作第一击"
+        )
+
+        detector.reset()
+        _ = detector.handleFlagsChanged(modifiers: .command, timestamp: 3.0)
+        _ = detector.handleFlagsChanged(modifiers: [], timestamp: 3.1)
+        detector.handleKeyDown()
+        _ = detector.handleFlagsChanged(modifiers: .command, timestamp: 3.2)
+        check(
+            detector.handleFlagsChanged(modifiers: [], timestamp: 3.3)
+                == .firstTap(UInt32(cmdKey)),
+            "两击之间按下其他键会打断双击"
+        )
+
+        detector.reset()
+        _ = detector.handleFlagsChanged(modifiers: .command, timestamp: 4.0)
+        detector.handleKeyDown()
+        check(
+            detector.handleFlagsChanged(modifiers: [], timestamp: 4.1) == nil,
+            "⌘C 这类组合键不会被当作单击"
+        )
+
+        detector.reset()
+        _ = detector.handleFlagsChanged(modifiers: .command, timestamp: 5.0)
+        _ = detector.handleFlagsChanged(modifiers: [], timestamp: 5.1)
+        _ = detector.handleFlagsChanged(modifiers: .shift, timestamp: 5.15)
+        _ = detector.handleFlagsChanged(modifiers: [], timestamp: 5.2)
+        _ = detector.handleFlagsChanged(modifiers: .command, timestamp: 5.25)
+        check(
+            detector.handleFlagsChanged(modifiers: [], timestamp: 5.3)
+                == .firstTap(UInt32(cmdKey)),
+            "中间按下其他修饰键会打断双击"
+        )
+
+        var commandOnly = DoubleTapModifierDetector(
+            allowedModifiers: UInt32(cmdKey),
+            interval: 0.4
+        )
+        _ = commandOnly.handleFlagsChanged(modifiers: .option, timestamp: 6.0)
+        check(
+            commandOnly.handleFlagsChanged(modifiers: [], timestamp: 6.1) == nil,
+            "未配置为双击快捷键的修饰键不触发"
         )
 
         // Batch 2: JSON backup round trip.

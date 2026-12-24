@@ -11,21 +11,33 @@ struct ListsManagerView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(alignment: .top) {
+            HStack(alignment: .center, spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        .fill(PasteTheme.blue.opacity(0.12))
+                    Image(systemName: "square.stack.3d.up.fill")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(PasteTheme.blue)
+                }
+                .frame(width: 42, height: 42)
+
                 VStack(alignment: .leading, spacing: 3) {
                     Text("列表")
-                        .font(.title2.bold())
+                        .font(.system(size: 22, weight: .bold))
                     Text("普通列表用来手动整理；智能列表按条件自动匹配。右键列表可上移或下移。")
-                        .font(.caption)
+                        .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
                 Spacer()
                 Button("完成") {
                     onDone()
                 }
+                .buttonStyle(.borderedProminent)
+                .tint(PasteTheme.blue)
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 16)
 
             Divider()
 
@@ -38,7 +50,8 @@ struct ListsManagerView: View {
             }
         }
         .frame(width: 820, height: 700)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(PasteTheme.panelBackground)
+        .tint(PasteTheme.blue)
         .onAppear { reload() }
         .onReceive(NotificationCenter.default.publisher(for: .listsDidChange)) { _ in
             reload()
@@ -103,6 +116,12 @@ struct ListsManagerView: View {
                 } label: {
                     Label("新建普通列表", systemImage: "plus")
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 7)
+                        .padding(.horizontal, 9)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(PasteTheme.subtleSurface)
+                        )
                 }
 
                 Button {
@@ -110,12 +129,20 @@ struct ListsManagerView: View {
                 } label: {
                     Label("新建智能列表", systemImage: "plus")
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 7)
+                        .padding(.horizontal, 9)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(PasteTheme.subtleSurface)
+                        )
                 }
             }
             .buttonStyle(.borderless)
+            .foregroundStyle(PasteTheme.blue)
+            .font(.system(size: 12.5, weight: .medium))
             .padding(10)
         }
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(PasteTheme.previewEmptySurface)
     }
 
     @ViewBuilder
@@ -155,11 +182,17 @@ struct ListsManagerView: View {
     }
 
     private var placeholder: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "folder.badge.plus")
-                .font(.system(size: 30))
-                .foregroundStyle(.secondary)
+        VStack(spacing: 10) {
+            ZStack {
+                Circle()
+                    .fill(PasteTheme.blue.opacity(0.10))
+                Image(systemName: "folder.badge.plus")
+                    .font(.system(size: 24, weight: .medium))
+                    .foregroundStyle(PasteTheme.blue)
+            }
+            .frame(width: 54, height: 54)
             Text("选择或新建一个列表")
+                .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -167,8 +200,9 @@ struct ListsManagerView: View {
 
     private func sectionHeader(_ title: String) -> some View {
         Text(title)
-            .font(.system(size: 11, weight: .semibold))
+            .font(.system(size: 10.5, weight: .semibold))
             .foregroundStyle(.secondary)
+            .tracking(0.6)
             .padding(.top, 8)
             .padding(.bottom, 2)
             .padding(.horizontal, 8)
@@ -204,13 +238,13 @@ struct ListsManagerView: View {
                     .truncationMode(.tail)
                 Spacer(minLength: 0)
             }
-            .padding(.vertical, 5)
-            .padding(.horizontal, 8)
+            .padding(.vertical, 7)
+            .padding(.horizontal, 9)
             .background(
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(isSelected ? Color.accentColor.opacity(0.18) : Color.clear)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(isSelected ? PasteTheme.blue.opacity(0.13) : Color.clear)
             )
-            .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+            .foregroundStyle(isSelected ? PasteTheme.blue : Color.primary.opacity(0.82))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -225,11 +259,11 @@ struct ListsManagerView: View {
     }
 
     private func iconColor(colorHex: String?, isSelected: Bool) -> Color {
-        if isSelected { return .accentColor }
+        if isSelected { return PasteTheme.blue }
         if let colorHex, let color = NSColor(hex: colorHex) {
             return Color(nsColor: color)
         }
-        return .primary
+        return Color.primary.opacity(0.62)
     }
 
     private func moveList(smart: Bool, id: String, up: Bool) {
@@ -699,10 +733,10 @@ struct ListAppearancePicker: View {
                             Image(systemName: symbol)
                                 .font(.system(size: 11))
                                 .frame(width: 22, height: 22)
-                                .foregroundStyle(icon == symbol ? Color.accentColor : Color.secondary)
+                                .foregroundStyle(icon == symbol ? PasteTheme.blue : Color.secondary)
                                 .background(
                                     RoundedRectangle(cornerRadius: 5)
-                                        .fill(icon == symbol ? Color.accentColor.opacity(0.16) : Color.clear)
+                                        .fill(icon == symbol ? PasteTheme.blue.opacity(0.16) : Color.clear)
                                 )
                         }
                         .buttonStyle(.plain)
