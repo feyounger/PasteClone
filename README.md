@@ -1,12 +1,12 @@
 # PasteClone
 
-一个原生 macOS 剪贴板管理器原型：借鉴 Paste 的底部卡片轨道与 Quick Paste 交互，功能上覆盖剪贴板历史、搜索、OCR、片段、智能列表、Paste Stack、文本转换和本地备份。
+A native macOS clipboard manager prototype: inspired by Paste's bottom card rail and Quick Paste interaction, covering clipboard history, search, OCR, snippets, smart lists, Paste Stack, text transformations, and local backups.
 
-> 当前版本 **0.7.1** · macOS 14+ · Swift（AppKit + SwiftUI）· SQLite + FTS5 · 无第三方依赖 · 仅支持 macOS
+> Current version **0.7.1** · macOS 14+ · Swift (AppKit + SwiftUI) · SQLite + FTS5 · no third-party dependencies · macOS only
 >
-> 本项目为独立实现的原型，与 Paste、PasteNow 没有关联，也不包含它们的源代码或资源。
+> This project is an independent prototype, not affiliated with Paste or PasteNow, and does not include their source code or assets.
 
-![主面板](screenshots/panel-0.6.3.png)
+![Main panel](screenshots/panel-0.6.3.png)
 
 ## 功能亮点
 
@@ -193,6 +193,8 @@ PasteClone/
 
 ## 许可与声明
 
-本仓库尚未添加开源许可证；发布前请根据你的意愿补充 `LICENSE`（例如 MIT 或 Apache-2.0）。
+本项目采用 [MIT 许可证](LICENSE) 开源，Copyright © 2026 feyounger。
+
+你可以在遵守 MIT 许可证的前提下自由使用、修改、分发和再许可本项目，包括商业用途；分发时请保留版权声明与许可声明。
 
 Paste 是 Paste Team ApS 的产品，PasteNow 是 Tutu Studio 的产品。本项目与其无关联，仅作为剪贴板管理器的独立技术原型；仓库不包含上述产品的代码或资源。

@@ -159,7 +159,7 @@ git remote add origin git@github.com:<your-account>/<your-repo>.git
 git push -u origin main
 ```
 
-推送前请在 GitHub 仓库的 **Settings → Actions → General** 允许 Actions 运行；`.github/workflows/build.yml` 会在 push / PR 时构建并上传 zip，`.github/workflows/release.yml` 会在推送 `v*` 标签时创建 Release。仓库目前还没有选择开源许可证，公开前请先补 `LICENSE`。
+推送前请在 GitHub 仓库的 **Settings → Actions → General** 允许 Actions 运行；`.github/workflows/build.yml` 会在 push / PR 时构建并上传 zip，`.github/workflows/release.yml` 会在推送 `v*` 标签时创建 Release。本项目采用 MIT 许可证，详见仓库根目录的 `LICENSE`。
 
 ## 相关文件
 
