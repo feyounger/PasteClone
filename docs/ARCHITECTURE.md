@@ -1,192 +1,180 @@
-# 架构与数据模型
+# Architecture and data model
 
-## 总览
+## Overview
 
-PasteClone 是一个无网络访问的原生 macOS 菜单栏应用。界面由 AppKit 窗口/键盘路由和 SwiftUI 内容视图混合组成，数据层使用系统提供的 `libsqlite3`（含 FTS5）。
+PasteClone is a native macOS menu bar app with no network access. The UI is a hybrid of AppKit window/keyboard routing and SwiftUI content views; the data layer uses the system-provided `libsqlite3` (with FTS5).
 
 ```text
-                  ┌──────────────────────────────┐
-全局快捷键 ─────▶ │ AppDelegate                  │
-                  │ 设置、窗口、激活通知、菜单   │
-                  └──────────────┬───────────────┘
-                                 │
-                                 ▼
-                  ┌──────────────────────────────┐
-                  │ ClipboardPanelController     │
-                  │ 列表、筛选、选择、粘贴、编辑 │
-                  └──────┬───────────────┬───────┘
-                         │               │
-                         ▼               ▼
-          ┌───────────────────┐   ┌──────────────────────┐
-          │ SwiftUI Views     │   │ Database (SQLite/FTS5)│
-          │ Rail / Preview    │   │ items, lists, backup │
-          │ Settings / Stack  │   └──────────┬───────────┘
-          └───────────────────┘              │
-                                             ▲
-          ┌───────────────────┐              │
-剪贴板 ──▶│ ClipboardMonitor  │              │
-          │ → ClipboardCapture│──────────────┤
-          │ → OCRService      │              │
-          └───────────────────┘              │
-                                             │
-          ┌───────────────────┐              │
-粘贴 ───▶ │ PasteboardWriter  │──────────────┘
-          └───────────────────┘
+Global hotkey ─▶ AppDelegate (settings, windows, activation, menus)
+                      │
+                      ▼
+       ClipboardPanelController (lists, filters, selection, paste, editing)
+             │                              │
+             ▼                              ▼
+   SwiftUI Views                    Database (SQLite/FTS5)
+   Rail · Preview                   items · lists · backup
+   Settings · Stack                       ▲
+                                          │
+Clipboard ─▶ ClipboardMonitor             │
+                 ├─▶ ClipboardCapture ────┤
+                 └─▶ OCRService ──────────┤
+                                          │
+Paste ─────▶ PasteboardWriter ────────────┘
 ```
 
-- 入口：`Sources/main.swift` 解析命令行参数；正常启动时创建 `AppDelegate` 并运行 `NSApplication`。
-- App 以 `.accessory` 激活策略运行（`LSUIElement`），没有 Dock 图标，常驻菜单栏。
-- 不依赖第三方包，不使用网络、遥测或云端服务。
+- Entry point: `Sources/main.swift` parses command-line arguments; on normal launch it creates `AppDelegate` and runs `NSApplication`.
+- Runs with the `.accessory` activation policy (`LSUIElement`), has no Dock icon, and stays in the menu bar.
+- No third-party packages, and no network, telemetry, or cloud services.
 
-## 目录与职责
+## Directory and responsibilities
 
-| 路径 | 职责 |
+| Path | Responsibility |
 | --- | --- |
-| `Sources/main.swift` | 版本信息、`--data-dir`、`--self-test` 和截图/调试参数 |
-| `Sources/App/AppDelegate.swift` | 生命周期、菜单栏、面板展示、外部 App 追踪、编辑器/设置窗口入口 |
-| `Sources/App/AppSettings.swift` | UserDefaults 设置与通知：粘贴模式、单击行为、排除 App、快捷键、紧凑模式等 |
-| `Sources/App/HotKeyManager.swift` | Carbon `RegisterEventHotKey`；主面板与粘贴栈下一项两个全局热键 |
-| `Sources/App/KeyCombo.swift` | 快捷键模型、Carbon 修饰键转换、显示文本 |
-| `Sources/App/PasteStackManager.swift` | 会话内的粘贴栈状态（条目 ID、进度、排序、前进） |
-| `Sources/App/Permissions.swift` | 辅助功能权限检测、提示与系统设置入口 |
-| `Sources/App/LoginItemManager.swift` | `SMAppService` 登录项 |
-| `Sources/Capture/ClipboardMonitor.swift` | 0.35 秒轮询 `NSPasteboard.changeCount`，内容过滤和类型分流 |
-| `Sources/Capture/ClipboardCapture.swift` | 构造 `ClipboardItem`、写图片文件、按内容哈希去重、写入数据库 |
-| `Sources/Capture/OCRService.swift` | 本地 Vision OCR，后台队列识别完成后更新数据库 |
-| `Sources/Capture/PasteboardWriter.swift` | 将单条/多条内容写回 `NSPasteboard`；片段占位符解析 |
-| `Sources/Data/Database.swift` | SQLite 连接、迁移（user_version 1→3）、查询、列表、FTS、清理、备份恢复 |
-| `Sources/Data/ClipboardItem.swift` | 条目模型与显示辅助属性 |
-| `Sources/Data/TextTransformation.swift` | 本地文本转换（空白/行处理/JSON/URL/Base64） |
-| `Sources/Data/ListModels.swift` | 普通列表、智能列表、规则、筛选与外观模型 |
-| `Sources/Data/BackupService.swift` | JSON 备份导出/导入、图片数据内嵌、列表名称冲突处理 |
-| `Sources/UI/ClipboardPanelController.swift` | 面板主控制器（约 2100 行）：筛选、选择、键盘、粘贴、Stack、列表、拖放 |
-| `Sources/UI/ClipboardRailView.swift` | 横向卡片轨道、悬停、右键菜单、拖拽提供者 |
-| `Sources/UI/ItemPreviewView.swift` | 右侧预览；超长文本截断、图片/OCR/文件/颜色内容 |
-| `Sources/UI/SettingsView.swift` | 设置窗口的“通用/粘贴/快捷键/排除/数据”分页 |
-| `Sources/UI/AppExclusionPickerView.swift` | 可搜索、可勾选的运行 App 排除选择器 |
-| `Sources/UI/ListsManagerView.swift` | 普通/智能列表管理、颜色/图标、规则编辑 |
-| `Sources/UI/PasteStackView.swift` | 粘贴栈窗口 |
-| `Sources/UI/TextItemEditorView.swift` | 普通文本 / 图片 OCR 编辑窗口 |
-| `Sources/UI/SnippetEditor{View,Controller}.swift` | 片段编辑器 |
-| `Sources/UI/ShortcutRecorderView.swift` | 快捷键录制控件 |
-| `Sources/UI/ListDropChipView.swift` | 拖动卡片时出现的列表芯片（自定义拖放类型） |
-| `Sources/App/HUDController.swift` | 轻量提示 HUD |
-| `Sources/Debug/DemoData.swift` | `--demo-data` 示例内容 |
-| `Sources/Debug/SelfTest.swift` | `--self-test` 无界面测试 |
+| `Sources/main.swift` | Version info, `--data-dir`, `--self-test`, and screenshot/debug options |
+| `Sources/App/AppDelegate.swift` | Lifecycle, menu bar, panel display, external app tracking, editor/settings window entry points |
+| `Sources/App/AppSettings.swift` | UserDefaults settings and notifications: paste mode, single-click behavior, excluded apps, hotkeys, compact mode, etc. |
+| `Sources/App/HotKeyManager.swift` | Carbon `RegisterEventHotKey`; two global hotkeys: main panel and paste-stack next item |
+| `Sources/App/KeyCombo.swift` | Shortcut model, Carbon modifier conversion, display text |
+| `Sources/App/PasteStackManager.swift` | In-session paste stack state (item IDs, progress, ordering, advance) |
+| `Sources/App/Permissions.swift` | Accessibility permission check, hints, and the System Settings entry |
+| `Sources/App/LoginItemManager.swift` | `SMAppService` login item |
+| `Sources/Capture/ClipboardMonitor.swift` | Polls `NSPasteboard.changeCount` every 0.35 s; content filtering and type dispatch |
+| `Sources/Capture/ClipboardCapture.swift` | Builds `ClipboardItem`, writes image files, deduplicates by content hash, writes to the database |
+| `Sources/Capture/OCRService.swift` | Local Vision OCR; updates the database after recognition completes on a background queue |
+| `Sources/Capture/PasteboardWriter.swift` | Writes single/multiple items back to `NSPasteboard`; snippet placeholder expansion |
+| `Sources/Data/Database.swift` | SQLite connection, migrations (user_version 1→3), queries, lists, FTS, cleanup, backup restore |
+| `Sources/Data/ClipboardItem.swift` | Item model and display helper properties |
+| `Sources/Data/TextTransformation.swift` | Local text transformations (whitespace/line handling/JSON/URL/Base64) |
+| `Sources/Data/ListModels.swift` | Regular lists, smart lists, rules, filters, and appearance models |
+| `Sources/Data/BackupService.swift` | JSON backup export/import, embedded image data, list name conflict handling |
+| `Sources/UI/ClipboardPanelController.swift` | Main panel controller (~2100 lines): filters, selection, keyboard, paste, stack, lists, drag and drop |
+| `Sources/UI/ClipboardRailView.swift` | Horizontal card rail, hover, context menu, drag provider |
+| `Sources/UI/ItemPreviewView.swift` | Right-hand preview; long-text truncation, image/OCR/file/color content |
+| `Sources/UI/SettingsView.swift` | Settings window tabs: General / Paste / Shortcuts / Excluded Apps / Data |
+| `Sources/UI/AppExclusionPickerView.swift` | Searchable, checkable picker for excluding running apps |
+| `Sources/UI/ListsManagerView.swift` | Regular/smart list management, colors/icons, rule editing |
+| `Sources/UI/PasteStackView.swift` | Paste stack window |
+| `Sources/UI/TextItemEditorView.swift` | Plain text / image OCR editing window |
+| `Sources/UI/SnippetEditor{View,Controller}.swift` | Snippet editor |
+| `Sources/UI/ShortcutRecorderView.swift` | Shortcut recorder control |
+| `Sources/UI/ListDropChipView.swift` | List chips shown while dragging cards (custom drag-and-drop type) |
+| `Sources/App/HUDController.swift` | Lightweight HUD hints |
+| `Sources/Debug/DemoData.swift` | `--demo-data` sample content |
+| `Sources/Debug/SelfTest.swift` | `--self-test` headless tests |
 
-`ClipboardPanelController.swift` 是当前最大的文件：新功能优先以独立模型/视图/窗口控制器加入，只有主面板选择与粘贴编排才放在其中。
+`ClipboardPanelController.swift` is the largest file at the moment: new features should preferably be added as independent models/views/window controllers; only main-panel selection and paste orchestration belong there.
 
-## 主要流程
+## Main flows
 
-### 1. 剪贴板采集
+### 1. Clipboard capture
 
-1. `ClipboardMonitor` 用主 RunLoop Timer 每 0.35 秒检查 `changeCount`。
-2. 跳过：监控暂停、自身 App、被排除的 App（含安全输入保护下的密码管理器）、系统安全输入状态、`org.nspasteboard.TransientType` / `ConcealedType` / `AutoGeneratedType` 和 iOS 远程剪贴板标记。
-3. 读取顺序：文件 URL → 图片 → 文本/富文本（同时保留 RTF 与 HTML）。
-4. `ClipboardCapture` 计算内容哈希；命中旧条目时更新最近使用时间和来源 App，否则插入新条目。
-5. 图片写入 `Images/`，随后由 `OCRService` 在专用后台队列用 Vision 识别（`zh-Hans`、`en-US`），识别结果通过 `Database.updateOCR` 写入并更新 FTS。
-6. 应用自己写粘贴板前会调用 `markCurrentChangeCount()`，避免自采集。
+1. `ClipboardMonitor` checks `changeCount` every 0.35 s using a main RunLoop Timer.
+2. Skips: monitoring paused, own app, excluded apps (including password managers under secure input protection), system secure input state, `org.nspasteboard.TransientType` / `ConcealedType` / `AutoGeneratedType`, and iOS remote clipboard markers.
+3. Read order: file URLs → images → text/rich text (retaining both RTF and HTML).
+4. `ClipboardCapture` computes a content hash; when it matches an existing item, it updates last-used time and source app; otherwise it inserts a new item.
+5. Images are written to `Images/`, then `OCRService` recognizes them with Vision on a dedicated background queue (`zh-Hans`, `en-US`); results are written via `Database.updateOCR` and update FTS.
+6. Before writing the pasteboard itself, the app calls `markCurrentChangeCount()` to avoid self-capture.
 
-### 2. 搜索与筛选
+### 2. Search and filtering
 
-- `Database.fetchItems` 接收类型 `filter`、搜索词、列表作用域 `scope`、来源 App、日期筛选和仅置顶选项。
-- 查询词按空白分词；3 个及以上 Unicode 标量走 FTS5 trigram（`MATCH`，查询词加双引号转义），更短走 `LIKE` 回退。
-- 来源/日期/置顶、列表作用域都拼成参数化 SQL 片段，不拼接用户输入。
-- 默认顺序：置顶优先 → 最近使用时间倒序；**普通列表作用域**按 `list_items.position` 手动顺序排列。
-- 智能列表把 `rules_json` 解码为规则数组后转换为 SQL 子句，支持 AND（全部）或 OR（任一）。
+- `Database.fetchItems` accepts a type `filter`, search terms, list scope `scope`, source app, date filter, and pinned-only option.
+- Query terms are split on whitespace; 3 or more Unicode scalars use FTS5 trigram (`MATCH`, with terms double-quoted and escaped), shorter ones fall back to `LIKE`.
+- Source/date/pinned and list scope are all assembled into parameterized SQL fragments; user input is never concatenated.
+- Default order: pinned first → most recently used descending; **regular list scope** is ordered manually by `list_items.position`.
+- Smart lists decode `rules_json` into a rule array and convert it into SQL clauses, supporting AND (all) or OR (any).
 
-### 3. 面板与粘贴
+### 3. Panel and pasting
 
-- `AppDelegate.showPanel` 选择粘贴目标：优先当前最前台的外部 App；若 PasteClone 自己/设置窗口处于前台，则回退到 `lastExternalApp`。
-- 外部 App 切换由 `NSWorkspace.shared.notificationCenter` 的 `didActivateApplicationNotification` 跟踪。**注意：不是 `NotificationCenter.default`**；这是 0.6.2 修复过的问题。
-- `ClipboardPanelController.show` 重置搜索与临时筛选、重建列表/来源菜单，然后强制激活面板并聚焦搜索框。
-- 鼠标点击会选中卡片；若本次点击是“单击粘贴”，等待 `NSEvent.doubleClickInterval` 后调用 `performPaste`，同一卡片在间隔内再次点击则立即粘贴并取消定时器。右键、点击轨道外、拖动或隐藏面板会取消等待。
-- `performPaste`：
-  1. 写入粘贴板（`PasteboardWriter`）并更新条目的 `last_used_at`。
-  2. 若是“仅复制模式”且不是显式“粘贴到”，只隐藏面板并提示，不激活目标。
-  3. 确定目标 App（显式目标 > 当前前台外部 App > 打开面板时记录的目标）。
-  4. 隐藏面板，通过 cooperative activation / `activate(from:)` 激活目标；轮询等待它成为 frontmost，再等 150ms 让 key window 稳定。
-  5. 通过 `CGEvent` 发送 `⌘V`；无辅助功能权限时只提示并保留已复制的内容。
-- `PasteboardWriter` 优先写 RTF/HTML/图片/文件，纯文本粘贴时只写字符串。多选文本按换行连接，多文件/图片批量写入。
+- `AppDelegate.showPanel` picks the paste target: prefers the currently frontmost external app; if PasteClone itself or the settings window is frontmost, it falls back to `lastExternalApp`.
+- External app switches are tracked via `didActivateApplicationNotification` on `NSWorkspace.shared.notificationCenter`. **Note: not `NotificationCenter.default`** — this was fixed in 0.6.2.
+- `ClipboardPanelController.show` resets search and temporary filters, rebuilds the list/source menus, then forces activation of the panel and focuses the search field.
+- A mouse click selects the card; if the click is a "single-click paste", it waits `NSEvent.doubleClickInterval` before calling `performPaste`; a second click on the same card within the interval pastes immediately and cancels the timer. Right-click, clicking outside the rail, dragging, or hiding the panel cancels the wait.
+- `performPaste`:
+  1. Writes to the pasteboard (`PasteboardWriter`) and updates the item's `last_used_at`.
+  2. In "copy only" mode and not an explicit "Paste to", only hides the panel and shows a hint, without activating the target.
+  3. Determines the target app (explicit target > current frontmost external app > target recorded when opening the panel).
+  4. Hides the panel, activates the target via cooperative activation / `activate(from:)`, polls until it becomes frontmost, then waits 150 ms for the key window to settle.
+  5. Sends `⌘V` via `CGEvent`; without Accessibility permission it only shows a hint and keeps the copied content.
+- `PasteboardWriter` prefers RTF/HTML/images/files; plain-text paste writes only strings. Multi-select text is joined with newlines; multiple files/images are written in a batch.
 
 ### 4. Paste Stack
 
-- `PasteStackManager.shared` 只保存在当前进程内：`itemIDs` 与 `nextIndex`。
-- 加入：卡片右键“加入粘贴栈”，或在面板“粘贴栈”菜单把当前选中项加入。
-- 全局 `⌥⌘V`（可在设置修改）调用 `pasteNextStackItem`；成功后 `advance()`；最后一个条目后显示完成进度。
-- 粘贴栈窗口可调整剩余条目的顺序、倒序、移除、粘贴下一项或全部剩余项、清空。列表按需从数据库重新读取条目，删除的条目在前进时自动跳过。
-- 重启后粘贴栈内容不保留（有意保持实现简单）。
+- `PasteStackManager.shared` lives only in the current process: `itemIDs` and `nextIndex`.
+- Adding: card context menu "Add to Paste Stack", or the panel's "Paste Stack" menu adds the current selection.
+- The global `⌥⌘V` (customizable in Settings) calls `pasteNextStackItem`; on success it calls `advance()`; after the last item it shows completion progress.
+- The Paste Stack window can reorder remaining items, reverse, remove, paste the next or all remaining items, and clear. The list re-reads items from the database on demand; deleted items are skipped automatically when advancing.
+- Paste stack contents are not preserved across restarts (intentionally kept simple).
 
-### 5. 列表与编辑
+### 5. Lists and editing
 
-- 自定义列表是 `lists` + `list_items` 多对多关联；删除列表不删除条目，删除条目由外键级联移除归属。
-- `list_items.position` 用于手动排序；`addItemToList` 使用当前最大位置 +1，`moveItemInList` 重排并重写位置。
-- 智能列表的 `rules_json` 可手写，`SmartListRule`/`SmartListField` 提供 UI 与执行。
-- 编辑文本条目：`updateTextItem` 更新正文、标题、搜索文本和哈希并重建 FTS，同时清空 RTF/HTML（避免旧格式覆盖新纯文本）；图片只编辑 OCR 文本。
-- `⌘R` 重命名更新 `title` 和搜索索引；`⌘N` 新建普通文本条目，不写入系统粘贴板。
-- `⌘O` 用 `NSWorkspace.open` 打开链接/文件/图片。
+- Custom lists use a `lists` + `list_items` many-to-many relation; deleting a list does not delete items; deleting an item cascades its memberships via foreign keys.
+- `list_items.position` is used for manual ordering; `addItemToList` uses the current max position + 1, and `moveItemInList` reorders and rewrites positions.
+- A smart list's `rules_json` can be written by hand; `SmartListRule`/`SmartListField` provide the UI and execution.
+- Editing a text item: `updateTextItem` updates the body, title, search text, and hash and rebuilds FTS, while clearing RTF/HTML (so old formatting does not override new plain text); images only edit OCR text.
+- `⌘R` rename updates `title` and the search index; `⌘N` creates a new plain-text item without writing to the system pasteboard.
+- `⌘O` opens links/files/images with `NSWorkspace.open`.
 
-### 6. 备份
+### 6. Backup
 
-`BackupService` 写出版本化 JSON（当前格式 `version: 1`）：
+`BackupService` writes versioned JSON (current format `version: 1`):
 
-- `items`：完整 `ClipboardItem`（含 RTF/HTML、OCR、来源等）
-- `lists` / `smartLists`：列表结构、规则、颜色/图标/排序
-- `memberships`：`listID → [itemID 顺序]`
-- `imageData`：`itemID → PNG/原始图片数据`
+- `items`: full `ClipboardItem` (including RTF/HTML, OCR, source, etc.)
+- `lists` / `smartLists`: list structure, rules, colors/icons/sorting
+- `memberships`: `listID → [itemID order]`
+- `imageData`: `itemID → PNG/original image data`
 
-导入采用合并：同 ID 的条目/列表不重复创建，已有条目保持不变。列表名称冲突时自动重命名（如 `最近 7 天 2`）。导入不会删除现有数据。文件类型条目只保存路径，不内嵌原文件。
+Import merges: items/lists with the same ID are not created twice, and existing items remain unchanged. Conflicting list names are automatically renamed (e.g. `Last 7 days 2`). Import never deletes existing data. File-type items store only paths and do not embed the original files.
 
-## 数据存储
+## Data storage
 
-默认目录 `~/Library/Application Support/PasteClone/`：
+Default directory `~/Library/Application Support/PasteClone/`:
 
-- `PasteClone.sqlite`（WAL、`synchronous=NORMAL`、外键开启）
-- `Images/`（图片文件；数据库仅保存路径）
+- `PasteClone.sqlite` (WAL, `synchronous=NORMAL`, foreign keys on)
+- `Images/` (image files; the database stores only paths)
 
-schema 迁移通过 `PRAGMA user_version` 管理：
+Schema migrations are managed via `PRAGMA user_version`:
 
-| 版本 | 内容 |
+| Version | Content |
 | --- | --- |
-| 1 | `items`、`items_fts`（FTS5 trigram） |
-| 2 | `lists`、`list_items`、`smart_lists`；默认智能列表种子 |
-| 3 | 列表 `color_hex`/`icon`/`sort_order`，列表条目 `position` |
+| 1 | `items`, `items_fts` (FTS5 trigram) |
+| 2 | `lists`, `list_items`, `smart_lists`; default smart list seeds |
+| 3 | list `color_hex`/`icon`/`sort_order`, list item `position` |
 
-主要表：
+Main tables:
 
-- `items`：`type`（text/link/image/file）、`plain_text`、`search_text`、`rtf_data`、`html_data`、`image_path`、`file_paths`、`ocr_text`、`color_hex`、`is_pinned`、`is_snippet`、`content_hash`、`byte_size`、来源与时间字段
-- `items_fts`：`id UNINDEXED`、`search_text`，trigram tokenizer；所有插入/更新/删除由数据库方法同步维护
-- `lists`：自定义列表（颜色、图标、排序）
-- `list_items`：复合主键 `(list_id, item_id)`、`added_at`、`position`
-- `smart_lists`：`match_all`、`rules_json`、颜色、图标、排序
+- `items`: `type` (text/link/image/file), `plain_text`, `search_text`, `rtf_data`, `html_data`, `image_path`, `file_paths`, `ocr_text`, `color_hex`, `is_pinned`, `is_snippet`, `content_hash`, `byte_size`, source and time fields
+- `items_fts`: `id UNINDEXED`, `search_text`, trigram tokenizer; all inserts/updates/deletes are kept in sync by database methods
+- `lists`: custom lists (color, icon, sort)
+- `list_items`: composite primary key `(list_id, item_id)`, `added_at`, `position`
+- `smart_lists`: `match_all`, `rules_json`, color, icon, sort
 
-设置保存在 `UserDefaults`，键以 `PasteClone.` 开头（监控、保留期、数量、排除列表、粘贴模式、单击行为、紧凑模式、快捷键、安全输入保护等）。
+Settings are stored in `UserDefaults` with keys prefixed `PasteClone.` (monitoring, retention period, count, excluded list, paste mode, single-click behavior, compact mode, hotkeys, secure input protection, etc.).
 
-## 并发与线程
+## Concurrency and threading
 
-- `Database` 使用一个串行 `DispatchQueue`；公共方法多在 `queue.sync` 内执行，避免 SQLite 连接并发访问。
-- UI、HotKey/Workspace 通知、剪贴板定时器均在主线程/RunLoop.main。
-- OCR 在专用 utility 队列异步执行，完成后回主线程所在的数据库队列写入并发送变更通知。
-- `AppSettings` 是 `ObservableObject`，属性写入 `UserDefaults` 并广播 `.settingsDidChange`。
-- 视图模型通过 NotificationCenter 接收 `.itemsDidChange`、`.listsDidChange`、`.settingsDidChange`、`.pasteStackDidChange`。
+- `Database` uses one serial `DispatchQueue`; public methods mostly run inside `queue.sync` to avoid concurrent access to the SQLite connection.
+- UI, HotKey/Workspace notifications, and the clipboard timer all run on the main thread / RunLoop.main.
+- OCR runs asynchronously on a dedicated utility queue; when done, it writes via the main-thread database queue and posts change notifications.
+- `AppSettings` is an `ObservableObject`; property writes go to `UserDefaults` and broadcast `.settingsDidChange`.
+- View models observe `.itemsDidChange`, `.listsDidChange`, `.settingsDidChange`, `.pasteStackDidChange` via NotificationCenter.
 
-## 设计取舍
+## Design trade-offs
 
-- **零第三方依赖**：直接使用 SQLite C API 和系统框架，减少安装体积与供应链风险；代价是 SQL/Statement 样板代码较多。
-- **混合 UI**：SwiftUI 写卡片轨道、预览、设置、编辑器；AppKit 负责 `NSPanel`、键盘焦点、原生搜索框、拖放目标和菜单，便于覆盖 macOS 特有的焦点与粘贴行为。
-- **ad-hoc 签名 + 稳定 designated requirement**：让本机重新构建后辅助功能授权尽量不失效；这不是安全的发行方案，正式分发必须使用 Developer ID、Hardened Runtime 和公证。
-- **本地优先**：无网络、无遥测；目前未做数据库/图片加密和应用锁。
-- **预览保护**：超长文本仅布局前 2,500 个字符或前 45 行，并按条目内容签名缓存预览，避免悬停造成一秒级重排；复制/编辑仍使用完整文本。
-- **迁移保守**：迁移只增列、不删改用户数据，且每步设置 `user_version`。
+- **Zero third-party dependencies**: uses the SQLite C API and system frameworks directly, reducing install size and supply-chain risk; the cost is more SQL/statement boilerplate.
+- **Hybrid UI**: SwiftUI draws the card rail, preview, settings, and editors; AppKit handles `NSPanel`, keyboard focus, native search field, drop targets, and menus, making it easier to cover macOS-specific focus and paste behavior.
+- **ad-hoc signing + stable designated requirement**: keeps local rebuilds from invalidating Accessibility permission where possible; this is not a secure distribution approach — official distribution must use Developer ID, Hardened Runtime, and notarization.
+- **Local-first**: no network, no telemetry; no database/image encryption or app lock yet.
+- **Preview protection**: very long text only lays out the first 2,500 characters or first 45 lines, and previews are cached by item content signature to avoid second-scale relayout on hover; copy/edit still use the full text.
+- **Conservative migrations**: migrations only add columns, never delete or modify user data, and set `user_version` at each step.
 
-## 扩展方向
+## Extension points
 
-新功能优先的落点：
+Preferred places for new features:
 
-- 复制前的内容转换：`Sources/Capture/PasteboardWriter.swift` 与右键菜单命令
-- 新筛选条件：`SmartListField`/`SmartListRule`、`Database.ruleClause`、`Database.fetchItems`
-- 新列表能力：列表迁移与 `ListsManagerView`、`fetchItems` 的作用域分支
-- 新数据类型：`ClipboardItem` + `ClipboardCapture` + `ClipboardRailView`/`ItemPreviewView` + 写入逻辑
-- 全局快捷键：`KeyCombo`（显示与录制）→ `HotKeyManager`（注册）→ `AppDelegate`（动作）
+- Pre-copy content transformation: `Sources/Capture/PasteboardWriter.swift` and context-menu commands
+- New filter conditions: `SmartListField`/`SmartListRule`, `Database.ruleClause`, `Database.fetchItems`
+- New list capabilities: list migrations and `ListsManagerView`, the scope branch of `fetchItems`
+- New data types: `ClipboardItem` + `ClipboardCapture` + `ClipboardRailView`/`ItemPreviewView` + writer logic
+- Global hotkeys: `KeyCombo` (display and recording) → `HotKeyManager` (registration) → `AppDelegate` (actions)
 
-任何新增的 schema 改动都需要同步更新 `Database.migrate()` 和 `SelfTest`。
+Any new schema change requires updating `Database.migrate()` and `SelfTest` together.

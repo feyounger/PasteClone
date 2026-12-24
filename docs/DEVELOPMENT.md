@@ -1,37 +1,37 @@
-# 开发、调试与提交指南
+# Development, debugging, and contributing guide
 
-## 环境
+## Environment
 
-- macOS 14 或更新版本
-- Xcode Command Line Tools（`xcode-select --install`）；不需要完整 Xcode 工程
-- Swift 5 language mode（当前使用 Swift 6 编译器）
-- 系统自带 SQLite、SQLite FTS5 与 Vision
+- macOS 14 or newer
+- Xcode Command Line Tools (`xcode-select --install`); no full Xcode project needed
+- Swift 5 language mode (currently using the Swift 6 compiler)
+- System-provided SQLite, SQLite FTS5, and Vision
 
-当前成形环境：macOS 26.6.2 arm64、Swift 6.3.3 命令行工具。未安装第三方 Swift 包，也没有 Package.swift 或 Xcode 工程文件；`scripts/build.sh` 直接用 `swiftc` 编译 `Sources/` 下全部 `.swift`。
+Current verified environment: macOS 26.6.2 arm64, Swift 6.3.3 command line tools. No third-party Swift packages are installed, and there is no Package.swift or Xcode project file; `scripts/build.sh` compiles all `.swift` files under `Sources/` directly with `swiftc`.
 
-## 构建与测试
+## Build and test
 
 ```bash
-# 编译、生成 App、ad-hoc 签名、自测并打 zip
+# Compile, build the app, ad-hoc sign, self-test, and package the zip
 ./scripts/build.sh
 
-# 更快但未优化的构建
+# Faster, unoptimized build
 SWIFT_OPT=-Onone ./scripts/build.sh
 
-# 单独运行无界面自测（使用临时数据目录）
+# Run the headless self-test separately (uses a temporary data directory)
 dist/PasteClone.app/Contents/MacOS/PasteClone --self-test --data-dir /tmp/pasteclone-test
 ```
 
-构建产物在 `dist/`（已 gitignore）：
+Build artifacts are in `dist/` (gitignored):
 
 - `dist/PasteClone.app`
 - `dist/PasteClone-<CFBundleShortVersionString>.zip`
 
-`build.sh` 会删除 `dist/` 下旧的 `PasteClone-*.zip`，然后重新生成一个。不要手工修改 `dist/` 里的 App，它每次构建都会被覆盖。
+`build.sh` deletes old `PasteClone-*.zip` files in `dist/` and then generates a new one. Do not edit the app inside `dist/` by hand; it is overwritten on every build.
 
-## 版本号
+## Version number
 
-`Resources/Info.plist` 是版本号的唯一来源：
+`Resources/Info.plist` is the single source of truth for the version:
 
 ```xml
 <key>CFBundleShortVersionString</key>
@@ -40,33 +40,33 @@ dist/PasteClone.app/Contents/MacOS/PasteClone --self-test --data-dir /tmp/pastec
 <string>13</string>
 ```
 
-- `CFBundleShortVersionString` 同时用于 `--version`、`--help` 和 zip 文件名。
-- 本地打包/发布前更新这两项。功能修复递增最后一位，较大的功能批次递增中间位。
-- GitHub 标签发布要求 tag 与版本一致，例如 `v0.7.1`。
+- `CFBundleShortVersionString` is also used for `--version`, `--help`, and the zip file name.
+- Update both fields before local packaging/release. Increment the last component for fixes, and the middle component for larger feature batches.
+- GitHub tag releases require the tag to match the version, e.g. `v0.7.1`.
 
-## 调试启动参数
+## Debug launch arguments
 
-以下参数在 `Sources/main.swift` 中解析，或由 `AppDelegate` 的启动参数处理。它们主要用于无界面自测、截图和演示；不会改变正常启动行为。
+The following arguments are parsed in `Sources/main.swift` or handled by `AppDelegate` at launch. They are mainly used for headless self-tests, screenshots, and demos; they do not change normal launch behavior.
 
-| 参数 | 作用 |
+| Argument | Purpose |
 | --- | --- |
-| `--data-dir PATH` | 使用隔离的数据目录（强烈建议测试时始终带上） |
-| `--self-test` | 运行无界面数据库/搜索/列表/备份自测后退出 |
-| `--demo-data` | 空库时插入示例内容（片段、图片 OCR、文件、颜色等） |
-| `--show-panel` | 启动时打开面板 |
-| `--show-settings` | 启动时打开设置窗口 |
-| `--show-snippet-editor` | 启动时打开新建片段窗口 |
-| `--show-lists-manager` | 启动时打开列表管理窗口 |
-| `--screenshot PATH` | 打开面板并写出窗口截图后退出 |
-| `--screenshot-settings PATH` | 打开设置并截图后退出 |
-| `--screenshot-snippet-editor PATH` | 片段编辑器截图 |
-| `--screenshot-lists-manager PATH` | 列表管理截图 |
-| `--screenshot-delay SEC` | 截图前等待秒数（默认约 2.5） |
-| `--select-list NAME` | 打开面板后选中名称匹配的列表 |
-| `--select-row N` | 打开面板后选中第 N 行（调试/截图用） |
-| `--help` / `--version` | 打印信息后退出 |
+| `--data-dir PATH` | Use an isolated data directory (strongly recommended for all testing) |
+| `--self-test` | Run headless database/search/list/backup self-tests, then exit |
+| `--demo-data` | Insert sample content (snippets, image OCR, files, colors, etc.) when the database is empty |
+| `--show-panel` | Open the panel at launch |
+| `--show-settings` | Open the settings window at launch |
+| `--show-snippet-editor` | Open the new snippet window at launch |
+| `--show-lists-manager` | Open the list manager window at launch |
+| `--screenshot PATH` | Open the panel, write a window screenshot, then exit |
+| `--screenshot-settings PATH` | Open settings and capture a screenshot, then exit |
+| `--screenshot-snippet-editor PATH` | Snippet editor screenshot |
+| `--screenshot-lists-manager PATH` | List manager screenshot |
+| `--screenshot-delay SEC` | Seconds to wait before the screenshot (default about 2.5) |
+| `--select-list NAME` | After opening the panel, select the list whose name matches |
+| `--select-row N` | After opening the panel, select row N (debug/screenshots) |
+| `--help` / `--version` | Print information and exit |
 
-示例：
+Example:
 
 ```bash
 ./dist/PasteClone.app/Contents/MacOS/PasteClone \
@@ -74,96 +74,96 @@ dist/PasteClone.app/Contents/MacOS/PasteClone --self-test --data-dir /tmp/pastec
   --screenshot /tmp/pasteclone-panel.png --screenshot-delay 2.5
 ```
 
-这些参数只应在本地测试使用；正常启动不带参数。演示/自测数据不会写入默认历史。
+These arguments should only be used for local testing; a normal launch has no arguments. Demo/self-test data is never written to the default history.
 
-## 数据目录与重置
+## Data directory and reset
 
-默认数据：
+Default data:
 
 ```text
 ~/Library/Application Support/PasteClone/
 ├─ PasteClone.sqlite        # items / lists / lists_items / smart_lists / items_fts
 ├─ PasteClone.sqlite-wal
 ├─ PasteClone.sqlite-shm
-└─ Images/                  # 捕获的图片
+└─ Images/                  # captured images
 ```
 
-- 测试请用 `--data-dir /tmp/...`，不要用默认库。
-- 自测在构建脚本里使用 `.build/selftest-data`，每次重建并删除。
-- 如果手动删库，请先退出 PasteClone，再删除整个 `PasteClone` 目录；不要只删 `.sqlite` 而保留 WAL 文件。
-- 默认库升级到 schema v3 时会在副本上验证过，迁移只增加列、保留用户数据。
+- Use `--data-dir /tmp/...` for testing, never the default database.
+- The build script uses `.build/selftest-data` for the self-test, deleted and recreated on every build.
+- If you delete the database by hand, quit PasteClone first, then delete the entire `PasteClone` directory; do not delete only `.sqlite` while keeping the WAL files.
+- The default database upgrade to schema v3 was verified on a copy; migrations only add columns and keep user data.
 
-## 辅助功能权限与签名
+## Accessibility permission and signing
 
-- 测试粘贴/发送按键时需要“辅助功能”权限。
-- 通过 LaunchServices 启动的 App（例如 `open -n -g -a dist/PasteClone.app --args ...`）会把 TCC 责任归属到 App；直接在终端以可执行文件路径启动时，`AXIsProcessTrusted()` 可能返回 false，这不代表 App 本身没有权限。
-- 构建脚本使用稳定的 ad-hoc designated requirement：`identifier "com.local.PasteClone"`。同一 Bundle ID 下重新构建通常能复用已有辅助功能授权；若仍无效，到系统设置中移除旧的 PasteClone 条目后重新添加。
-- 正式分发必须换成 Developer ID 签名并公证，见 [PACKAGING.md](PACKAGING.md)。
+- Testing paste/key sending requires Accessibility permission.
+- An app launched through LaunchServices (e.g. `open -n -g -a dist/PasteClone.app --args ...`) gets TCC responsibility assigned to the app; when launched directly in a terminal by executable path, `AXIsProcessTrusted()` may return false, which does not mean the app itself lacks permission.
+- The build script uses a stable ad-hoc designated requirement: `identifier "com.local.PasteClone"`. Rebuilding under the same Bundle ID usually reuses the existing Accessibility grant; if it still does not work, remove the old PasteClone entry in System Settings and add it again.
+- Official distribution must switch to Developer ID signing and notarization; see [PACKAGING.md](PACKAGING.md).
 
-## 代码组织约定
+## Code organization conventions
 
-- 新增源码放在 `Sources/App|Capture|Data|UI` 对应目录；`build.sh` 自动收集所有 `.swift`。
-- 界面/键盘/粘贴编排在 `ClipboardPanelController`；新窗口和视图拆成独立文件，并尽量通过闭包回调和 `AppDelegate` 交互。
-- 数据库公共方法必须通过串行的 `Database.queue` 访问；不要在 `queue.sync` 内再调用会再次 `queue.sync` 的公共方法（会死锁），需要内部查询时用私有的 `*Locked` 方法的模式。
-- 更新 FTS 时调用 `replaceFTS(id:text:)`，并同步更新 `search_text`/`content_hash`。
-- 设置值以 `PasteClone.` 为键前缀，加到 `AppSettings.Keys`；同时考虑写入默认值、通知 `.settingsDidChange`。
-- 新增 UI 文案保持中文；代码注释简短说明“为什么”，而不是描述显而易见的“是什么”。
-- 不引入第三方包或网络调用，除非单独讨论过。
+- Put new sources in the matching `Sources/App|Capture|Data|UI` directory; `build.sh` collects all `.swift` files automatically.
+- UI/keyboard/paste orchestration lives in `ClipboardPanelController`; new windows and views should be split into their own files and interact with `AppDelegate` through closures/callbacks where possible.
+- Public database methods must be accessed through the serial `Database.queue`; do not invoke another public method that performs `queue.sync` while already inside `queue.sync` (it will deadlock); use private `*Locked` methods for internal queries.
+- When updating FTS, call `replaceFTS(id:text:)` and keep `search_text`/`content_hash` in sync.
+- Settings keys use the `PasteClone.` prefix and are added to `AppSettings.Keys`; also add defaults and notify `.settingsDidChange`.
+- New UI copy stays in Chinese; code comments briefly explain "why", not the obvious "what".
+- Do not introduce third-party packages or network calls unless discussed separately.
 
-## 添加数据库字段
+## Adding a database field
 
-1. 在 `Database.migrate()` 中根据原有 `PRAGMA user_version` 增加下一版本块；只增加列/表，保留旧数据。
-2. 更新相应 `select`、`insert`、`update` 方法和模型字段（带默认值以兼容旧数据）。
-3. 在 `SelfTest` 里加入迁移结果和行为断言。
-4. 更新 `docs/ARCHITECTURE.md` 的 schema 表。
-5. 运行 `./scripts/build.sh`（会跑自测）。
+1. Add the next version block in `Database.migrate()` based on the existing `PRAGMA user_version`; only add columns/tables, keeping old data.
+2. Update the corresponding `select`, `insert`, `update` methods and model fields (with defaults for compatibility with old data).
+3. Add migration results and behavior assertions to `SelfTest`.
+4. Update the schema table in `docs/ARCHITECTURE.md`.
+5. Run `./scripts/build.sh` (which runs the self-test).
 
-## 常见问题
+## FAQ
 
-### 粘贴跑到了旧的目标 App
+### Pasting goes to an old target app
 
-App 切换必须监听 `NSWorkspace.shared.notificationCenter` 的 `didActivateApplicationNotification`，不能监听 `NotificationCenter.default`。0.6.2 修复过这个问题：通知在错误的中心上永远不来，`lastExternalApp` 会停在启动时的前台 App。打开面板时现在优先读取当前前台外部 App，再回退到 `lastExternalApp`。
+App switches must be observed via `didActivateApplicationNotification` on `NSWorkspace.shared.notificationCenter`, not `NotificationCenter.default`. This was fixed in 0.6.2: notifications on the wrong center never arrive, and `lastExternalApp` stays at the app that was frontmost at launch. Opening the panel now prefers the currently frontmost external app first, then falls back to `lastExternalApp`.
 
-### 双击总是第二次点不到同一张卡片
+### Double-clicking never hits the same card twice
 
-鼠标选择时不要滚动卡片轨道。旧问题出在点击后调用 `requestScroll()` 自动居中，导致第二次点击落到其它卡片；现在鼠标选择走 `setSelection(..., scroll: false)`，键盘选择仍会滚动定位。
+Do not scroll the card rail on mouse selection. The old issue was that clicking called `requestScroll()` to auto-center, causing the second click to land on another card; mouse selection now uses `setSelection(..., scroll: false)`, while keyboard selection still scrolls to the item.
 
-### 悬停大文本时发卡
+### Hovering over large text stutters
 
-`ItemPreviewView` 对超长文本只布局前 2,500 字符或前 45 行，并按条目内容签名缓存预览；不要移除该限制，否则数万字符会让一次布局耗时接近 1 秒。如果确实需要完整预览，另开编辑器窗口，不要在悬停路径上渲染全文。
+`ItemPreviewView` only lays out the first 2,500 characters or first 45 lines of very long text and caches previews by item content signature; do not remove this limit, otherwise tens of thousands of characters can make one layout take nearly 1 second. If a full preview is really needed, open a separate editor window instead of rendering the full text on the hover path.
 
-### 设置/列表窗口打开时
+### When the settings/list windows are open
 
-设置窗口通过 SwiftUI `Form` 分页；列表管理窗口打开时条目的外部编辑可能被面板隐藏。测试这些窗口时用 `--show-settings` 或 `--show-lists-manager` 配合独立 `--data-dir`。
+The settings window uses SwiftUI `Form` tabs; while the list manager window is open, external editing of items may be hidden by the panel. Test these windows with `--show-settings` or `--show-lists-manager` together with an isolated `--data-dir`.
 
-## 提交前检查
+## Pre-submit checklist
 
-- [ ] `./scripts/build.sh` 成功，`SELF TEST PASSED`
-- [ ] 手工检查与本次改动相关的 UI（可附截图）
-- [ ] 没有把临时数据、`.build/`、`dist/`、`.DS_Store` 或用户剪贴板内容加入版本控制
-- [ ] 新功能/修复同步更新相关文档（README、ARCHITECTURE、CHANGELOG、PACKAGING）
-- [ ] 未改变 Bundle ID 或签名方式时，确认辅助功能授权仍可用；若改动则需要更新迁移说明
-- [ ] 不要提交生成的 `.zip` 或 `.app`（由 GitHub Release/CI 产出）
+- [ ] `./scripts/build.sh` succeeds with `SELF TEST PASSED`
+- [ ] Manually check the UI affected by this change (screenshots are welcome)
+- [ ] Temporary data, `.build/`, `dist/`, `.DS_Store`, or user clipboard contents are not added to version control
+- [ ] New features/fixes update the relevant docs (README, ARCHITECTURE, CHANGELOG, PACKAGING)
+- [ ] If the Bundle ID or signing method is unchanged, confirm Accessibility permission still works; if changed, update the migration notes
+- [ ] Do not commit generated `.zip` or `.app` files (produced by GitHub Release/CI)
 
-## 第一次推送到 GitHub
+## First push to GitHub
 
-如果本地还没有 git 仓库（当前工作副本就是这样）：
+If there is no local git repository yet (as with this working copy):
 
 ```bash
 cd PasteClone
 git init -b main
 git add .
-git status                 # 确认 dist/、.build/、.DS_Store 不在待提交列表里
+git status                 # confirm dist/, .build/, .DS_Store are not staged
 git commit -m "chore: prepare PasteClone 0.7.1 for GitHub"
 git remote add origin git@github.com:<your-account>/<your-repo>.git
 git push -u origin main
 ```
 
-推送前请在 GitHub 仓库的 **Settings → Actions → General** 允许 Actions 运行；`.github/workflows/build.yml` 会在 push / PR 时构建并上传 zip，`.github/workflows/release.yml` 会在推送 `v*` 标签时创建 Release。本项目采用 MIT 许可证，详见仓库根目录的 `LICENSE`。
+Before pushing, allow Actions to run in the GitHub repository under **Settings → Actions → General**; `.github/workflows/build.yml` builds and uploads the zip on push / PR, and `.github/workflows/release.yml` creates a Release when a `v*` tag is pushed. This project uses the MIT License; see `LICENSE` at the repository root.
 
-## 相关文件
+## Related files
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) — 模块、流程、数据模型
-- [PACKAGING.md](PACKAGING.md) — 本地打包、CI、签名公证、Windows 现状
-- [ROADMAP.md](ROADMAP.md) — 后续功能优先级
-- [CHANGELOG.md](../CHANGELOG.md) — 版本变更
+- [ARCHITECTURE.md](ARCHITECTURE.md) — modules, flows, data model
+- [PACKAGING.md](PACKAGING.md) — local packaging, CI, signing/notarization, Windows status
+- [ROADMAP.md](ROADMAP.md) — upcoming feature priorities
+- [CHANGELOG.md](../CHANGELOG.md) — version changes

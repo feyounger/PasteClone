@@ -1,66 +1,66 @@
 # Changelog
 
-本项目遵循大致语义化的 `0.MAJOR.PATCH` 版本；每个 GitHub Release 对应一个 `v*` 标签。
+This project roughly follows semantic `0.MAJOR.PATCH` versioning; each GitHub Release corresponds to a `v*` tag.
 
 ## 0.7.1
 
-- 新增 DMG 安装镜像：包含 PasteClone.app、Applications 快捷方式、自定义拖拽背景和 INSTALL.txt；打开后把应用拖到 Applications 即可
-- 新增 PKG 安装包：自带欢迎页/完成页，可直接安装到 /Applications
-- `scripts/build.sh` 现在一次生成 zip、dmg、pkg
-- GitHub Actions 构建与 Release 附件包含三种格式
+- Added a DMG installer image: includes PasteClone.app, an Applications shortcut, a custom drag background, and INSTALL.txt; open it and drag the app to Applications
+- Added a PKG installer: comes with welcome/conclusion pages and installs directly to /Applications
+- `scripts/build.sh` now generates zip, dmg, and pkg in one run
+- GitHub Actions builds and Release assets include all three formats
 
 ## 0.7.0
 
-- 新增文本转换 / Quick Actions（右键条目 →“快速处理”）
-- 支持清理首尾空白、合并连续空行、按行排序、行去重、大小写、JSON 格式化/压缩、URL 移除跟踪参数、转 Markdown 链接、Base64 编解码
-- 转换前预览字符数变化，可将结果复制到剪贴板或替换原条目 / 片段内容 / 图片 OCR 文字
-- 文本转换支持图片 OCR 文本；新增纯函数自测覆盖
+- Added text transformations / Quick Actions (right-click item → "Quick Actions")
+- Supports trimming leading/trailing whitespace, collapsing consecutive blank lines, sorting lines, deduplicating lines, case conversion, JSON formatting/minifying, stripping tracking parameters from URLs, converting to Markdown links, and Base64 encoding/decoding
+- Shows a preview and character-count change before applying; copy the result to the clipboard or replace the original item / snippet content / image OCR text
+- Text transformations work on image OCR text; added pure-function self-test coverage
 
 ## 0.6.3
 
-- 修复超宽/超高图片在剪贴板卡片中溢出边界的问题：缩略图使用固定宽高并严格裁剪
-- 右侧预览图片增加裁剪保护
+- Fixed oversized or very tall images overflowing clipboard cards: thumbnails use fixed width and height with strict clipping
+- Added clipping protection for images in the right-hand preview
 
 ## 0.6.2
 
-- 修复粘贴目标固定在启动时前台 App（当时是微信）的问题：App 激活通知以前监听在 `NotificationCenter.default`，现在改为 `NSWorkspace.shared.notificationCenter`
-- 打开面板时优先采用当前最前台的外部 App，并实时维护最近外部 App
-- 退出时从正确的通知中心移除观察者
+- Fixed the paste target being stuck on the app that was frontmost at launch (WeChat at the time): app activation notifications were previously observed on `NotificationCenter.default`, now on `NSWorkspace.shared.notificationCenter`
+- When opening the panel, prefer the currently frontmost external app, and track recent external apps in real time
+- Remove observers from the correct notification center on quit
 
 ## 0.6.1
 
-- 修复长文本预览卡顿：预览最多显示前 2,500 个字符或前 45 行，并显示截断提示；复制/编辑仍使用完整正文
-- 预览按条目内容签名缓存，同一个条目重复悬停不再重复构建视图
-- 38,596 字符条目的预览布局/绘制从约 2.1 秒降到约 80ms（基准）
+- Fixed lag when previewing long text: previews show at most the first 2,500 characters or first 45 lines and display a truncation hint; copy/edit still use the full text
+- Cache previews by item content signature so repeated hovering over the same item no longer rebuilds the view
+- Preview layout/drawing for a 38,596-character item dropped from about 2.1 s to about 80 ms (benchmark)
 
 ## 0.6.0
 
-- 新增粘贴行为设置：直接粘贴/仅复制、单击等待/仅双击粘贴、安全输入保护
-- 新增 Paste Stack：加入、下一项（`⌥⌘V`）、全部剩余项、排序、倒序、清空
-- 新增条目编辑、重命名、新建文本、打开（`⌘E` / `⌘R` / `⌘N` / `⌘O`）
-- 新增来源 App / 时间 / 仅置顶筛选，可保存为智能列表
-- 智能列表支持置顶条件、“今天”和片段类型
-- 列表颜色/图标/排序、列表内上移/下移、拖拽卡片到列表芯片
-- 可视化排除 App 选择器
-- 窗口可缩放、Compact Mode、自定义主快捷键与粘贴栈快捷键
-- JSON 备份导入/导出
-- 修复点击后卡片自动居中导致双击落到其他卡片的问题
+- Added paste behavior settings: paste directly / copy only, wait on single click / double-click only to paste, and secure input protection
+- Added Paste Stack: add, next item (`⌥⌘V`), all remaining, reorder, reverse, and clear
+- Added item editing, renaming, new text, and open (`⌘E` / `⌘R` / `⌘N` / `⌘O`)
+- Added source app / time / pinned-only filters, which can be saved as smart lists
+- Smart lists support pinned conditions, "Today", and the snippet type
+- List color/icon/sorting, moving items up/down within a list, and dragging cards onto list chips
+- Visual excluded-app picker
+- Resizable window, Compact Mode, customizable main hotkey and paste stack hotkey
+- JSON backup import/export
+- Fixed the issue where a card auto-centered after clicking, causing a double-click to land on another card
 
 ## 0.5.1
 
-- 修复双击粘贴（鼠标选择不再自动居中滚动；同一卡片第二次点击立即粘贴）
-- 单击等待双击间隔后粘贴，并保留取消待执行粘贴的保护
+- Fixed double-click paste (mouse selection no longer auto-centers/scrolls; a second click on the same card pastes immediately)
+- Single click waits for the double-click interval before pasting, with protection to cancel a pending paste
 
 ## 0.5.0
 
-- 无辅助功能权限时的面板提示与“开启自动粘贴…”按钮
-- 授权后无需重启即可更新面板状态、触发提示
+- Panel hint and "Enable auto-paste…" button when Accessibility permission is missing
+- Panel state updates and hints are triggered after permission is granted without restarting
 
 ## 0.4.0
 
-- 改用基于 Bundle ID 的稳定 ad-hoc designated requirement，重建后尽量复用辅助功能授权
-- 移除旧的固定目标 App，使用当前前台 App / cooperative activation
+- Use a stable ad-hoc designated requirement based on Bundle ID, so Accessibility permission is reused where possible after rebuilding
+- Removed the old fixed target app; use the current frontmost app / cooperative activation
 
 ## 0.1–0.3
 
-- 初版原型：剪贴板捕获、FTS5 搜索、OCR、置顶、片段、普通/智能列表、上下文菜单、底部卡片轨道
+- Initial prototype: clipboard capture, FTS5 search, OCR, pinning, snippets, regular/smart lists, context menus, and the bottom card rail

@@ -1,35 +1,35 @@
 # Contributing
 
-感谢愿意改进 PasteClone。这个项目目前是原生 macOS 原型，提交前请先看 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+Thanks for improving PasteClone. This project is currently a native macOS prototype; before submitting, please read [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-## Bug / 功能建议
+## Bugs and feature requests
 
-开 issue 时请尽量提供：
+When opening an issue, please include as much of the following as possible:
 
-- macOS 版本与架构（Apple Silicon / Intel）
-- `swift --version` 与 Xcode Command Line Tools 版本
-- 复现步骤、期望结果和实际结果
-- 相关截图（不要包含真实密码、令牌或敏感的剪贴板内容）
-- 如果问题只在使用 `--data-dir` 时出现，请说明；不要上传默认数据库
+- macOS version and architecture (Apple Silicon / Intel)
+- `swift --version` and Xcode Command Line Tools version
+- Reproduction steps, expected result, and actual result
+- Relevant screenshots (do not include real passwords, tokens, or sensitive clipboard contents)
+- If the issue only occurs with `--data-dir`, mention it; do not upload your default database
 
-## Pull Request
+## Pull requests
 
-1. Fork 并创建主题分支。
-2. 保持改动聚焦；不要把重构与功能修复混在一个过大的 PR。
-3. 运行 `./scripts/build.sh`，确保 `SELF TEST PASSED`。
-4. UI 改动请附“改前/改后”截图；粘贴、键盘、权限相关改动请说明实际验证方式。
-5. 涉及数据库的多写一步迁移与自测，并更新 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
-6. 更新相关文档（README、CHANGELOG、ROADMAP）。
-7. 不要提交 `dist/`、`.build/`、`.DS_Store`、生成产物、用户数据或任何密钥/证书。
+1. Fork the repository and create a topic branch.
+2. Keep changes focused; do not mix refactoring and feature fixes in one oversized PR.
+3. Run `./scripts/build.sh` and make sure it prints `SELF TEST PASSED`.
+4. For UI changes, include before/after screenshots; for paste, keyboard, or permission changes, explain how you verified them.
+5. For database changes, add a migration and self-test, and update [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+6. Update the relevant docs (README, CHANGELOG, ROADMAP).
+7. Do not commit `dist/`, `.build/`, `.DS_Store`, build artifacts, user data, or any keys/certificates.
 
-## 代码风格
+## Code style
 
-- 4 空格缩进，沿用现有 Swift 5 language mode 写法。
-- 不引入第三方依赖或网络调用，除非 issue 中已说明必要性。
-- 数据库公共访问走串行队列；注意不要在 `queue.sync` 内再次调用公共方法造成死锁。
-- 新增设置键使用 `PasteClone.` 前缀，并补上 `AppSettings` 默认值和变更通知。
-- 面向用户的文案目前使用中文；保持易读、避免过度技术术语。
+- 4-space indentation; follow the existing Swift 5 language mode style.
+- Do not introduce third-party dependencies or network calls unless their necessity is explained in an issue.
+- Access the database through its serial queue; do not call public methods inside `queue.sync` again, which would deadlock.
+- New settings keys use the `PasteClone.` prefix; add defaults in `AppSettings` and change notifications.
+- User-facing copy is currently in Chinese; keep it readable and avoid excessive technical jargon.
 
-## 许可证
+## License
 
-本项目采用 [MIT 许可证](LICENSE)。提交 PR 即表示你同意将贡献以 MIT 许可证发布，并确认你有权提交这些内容。
+This project is licensed under the [MIT License](LICENSE). Submitting a PR means you agree to license your contribution under the MIT License and confirm you have the right to submit it.
